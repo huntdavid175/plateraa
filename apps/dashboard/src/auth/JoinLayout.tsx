@@ -1,19 +1,33 @@
-import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Badge } from '@/components/arc/badge/badge';
 import { cn as cx } from '@/lib/utils';
 
 /** The three stages of joining Brixx (24 Oct, user decision): Brixx approves every business. */
 const STAGES = [
-  { title: 'Create your account', detail: 'Your name, email and a password.' },
-  { title: 'Tell us about your business', detail: 'What you sell, where, and how to reach you.' },
-  { title: 'We call you to set up', detail: 'Your menu, payments and the tablet, together.' },
+  {
+    title: 'Create your account',
+    detail: 'Your name, email and a password.',
+    now: 'You’re here',
+  },
+  {
+    title: 'Tell us about your business',
+    detail: 'What you sell, where, and how to reach you.',
+    now: 'You’re here',
+  },
+  {
+    title: 'We call you to set up',
+    detail: 'Your menu, payments and the tablet, together.',
+    now: 'We’ll call you',
+  },
 ] as const;
 
 export type JoinStage = 1 | 2 | 3;
 
 /**
- * The frame for joining: sign-up, the request and "request received". On a laptop the stages sit
- * in a panel beside the form, the current one marked; on a phone they shrink to one line on top.
+ * The frame for joining: sign-up, the request and "request received". The same frame as
+ * sign-in (28 Nov, user request): the form on the left, and an orange panel beside it on a laptop
+ * (under it on a phone) where the three stages stand as tickets, the current one marked. On a
+ * phone a short line above the title says which step this is too.
  */
 export function JoinLayout({
   stage,
@@ -30,10 +44,10 @@ export function JoinLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+    <div className="flex min-h-full flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(440px,560px)]">
       <div className="flex flex-col px-4 py-6 md:px-8">
         <img src="/wordmark.png" alt="Brixx" className="h-7 w-auto self-start" />
-        <main className="flex flex-1 justify-center pt-8 pb-12 lg:items-center lg:pt-10">
+        <main className="flex flex-1 justify-center pt-8 pb-10 lg:items-center lg:py-10">
           <div className="flex w-full max-w-md flex-col gap-8">
             <div className="flex flex-col gap-3">
               <StageLine stage={stage} />
@@ -74,62 +88,60 @@ function StageLine({ stage }: { stage: JoinStage }) {
   );
 }
 
-/** Laptops: the whole journey, so it's clear the last step is a call from the Brixx team. */
+/**
+ * The orange panel: the whole journey as three tickets, so it's clear the last step is a call
+ * from the Brixx team. They drop in one after another, as the orders do beside sign-in.
+ */
 function Stages({ stage }: { stage: JoinStage }) {
   return (
-    <aside
-      aria-label="Joining Brixx"
-      className="hidden border-l bg-(--surface-muted) px-10 py-16 lg:flex lg:flex-col lg:justify-center"
-    >
-      <p className="text-sm text-muted-foreground">Joining Brixx</p>
-      <ol className="mt-6 flex flex-col">
-        {STAGES.map((item, index) => {
-          const number = index + 1;
-          const done = number < stage;
-          const current = number === stage;
-          return (
-            <li
-              key={item.title}
-              aria-current={current ? 'step' : undefined}
-              className="relative flex gap-4 pb-9 last:pb-0"
-            >
-              {number < STAGES.length && (
-                <span
-                  aria-hidden
-                  className={cx(
-                    'absolute top-9 bottom-1 left-[15px] w-px',
-                    done ? 'bg-(--accent)' : 'bg-(--border-strong)',
-                  )}
-                />
-              )}
-              <span
-                aria-hidden
-                className={cx(
-                  'relative grid size-8 shrink-0 place-items-center rounded-full border text-sm tabular-nums',
-                  done && 'border-(--accent) bg-(--accent) text-(--accent-foreground)',
-                  current && 'border-(--accent) bg-(--surface) font-medium text-accent-strong',
-                  !done &&
-                    !current &&
-                    'border-(--border-strong) bg-(--surface) text-muted-foreground',
-                )}
+    <aside aria-label="Joining Brixx" className="flex p-3 pt-0 lg:sticky lg:top-0 lg:h-svh lg:pt-3">
+      {/* Tighter on a short laptop screen, so the note at the bottom still shows. */}
+      <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14 lg:[@media(max-height:800px)]:gap-6 lg:[@media(max-height:800px)]:pt-8">
+        <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-balance lg:text-4xl lg:[@media(max-height:800px)]:text-3xl">
+          From the notebook to Brixx in three steps.
+        </p>
+        <ol className="flex flex-col gap-3">
+          {STAGES.map((item, index) => {
+            const number = index + 1;
+            const done = number < stage;
+            const current = number === stage;
+            return (
+              <li
+                key={item.title}
+                aria-current={current ? 'step' : undefined}
+                className="ticket-torn ticket-arrive flex flex-col gap-2 rounded-t-(--radius-panel) bg-(--surface) px-5 pt-4 pb-6 text-foreground"
+                style={{ animationDelay: `${200 + index * 450}ms` }}
               >
-                {done ? <Check size={16} strokeWidth={2} /> : number}
-              </span>
-              <div className="pt-1">
-                <p className={cx('font-medium', !current && !done && 'text-text-secondary')}>
-                  {item.title}
-                  {done && <span className="sr-only"> (done)</span>}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="mt-12 max-w-xs text-sm text-muted-foreground">
-        Free to start. Cash sales are always free, and you pay a small fee only when a customer pays
-        you online.
-      </p>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-heading text-sm font-semibold tabular-nums">
+                    Step {number}
+                  </span>
+                  {done && (
+                    <Badge tone="success" size="sm">
+                      Done
+                    </Badge>
+                  )}
+                  {current && (
+                    <Badge tone="warning" size="sm">
+                      {item.now}
+                    </Badge>
+                  )}
+                </div>
+                <div>
+                  <p className={cx('font-medium', !current && !done && 'text-text-secondary')}>
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{item.detail}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-auto border-t border-current/25 pt-5 text-sm opacity-85">
+          Free to start. Cash sales are always free, and you pay a small fee only when a customer
+          pays you online.
+        </p>
+      </div>
     </aside>
   );
 }
