@@ -1,7 +1,16 @@
 import { DRAWER_TOLERANCE, drawerResult } from '@brixx/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, Clock, Coins, ReceiptText, Trophy, Users, Wallet } from 'lucide-react';
-import { useLocation } from 'react-router';
+import {
+  Banknote,
+  ChevronRight,
+  Clock,
+  Coins,
+  ReceiptText,
+  Trophy,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { Link, useLocation } from 'react-router';
 import { ActivityHeatmap } from '@/components/arc/activity-heatmap/activity-heatmap';
 import { Alert } from '@/components/arc/alert/alert';
 import { Avatar } from '@/components/arc/avatar/avatar';
@@ -273,24 +282,7 @@ function Report({
             description="Your best-selling items show here once orders come in."
           />
         ) : (
-          <TileRows>
-            {period.byItem.slice(0, 6).map((item, index) => (
-              <PanelLine
-                key={item.name}
-                label={
-                  <span className="flex items-center gap-3">
-                    <span className="w-4 text-xs text-muted-foreground tabular-nums">
-                      {index + 1}
-                    </span>
-                    {item.name}
-                  </span>
-                }
-                note={`${item.quantity} sold`}
-                value={cedis(item.sales)}
-                to={links.orders({ item: item.name })}
-              />
-            ))}
-          </TileRows>
+          <BestSellers items={period.byItem} itemLink={(name) => links.orders({ item: name })} />
         )}
       </Tile>
 
@@ -466,6 +458,83 @@ function Report({
 }
 
 /** Short, over and exact over the report's days, each opening the Cash page for them. */
+/** How many best sellers the tile names; the rest are summed in one line (28 Nov, user request). */
+const TOP_SELLERS = 3;
+
+/**
+ * The few items that sold most, each with its share of item sales as a bar (the bar's length is
+ * that share, so three bars side by side say how much the top items carry), and everything else
+ * summed underneath. The API sends every item, most sales first.
+ */
+function BestSellers({
+  items,
+  itemLink,
+}: {
+  items: Period['byItem'];
+  itemLink: (name: string) => string;
+}) {
+  const total = items.reduce((sum, item) => sum + item.sales, 0);
+  const top = items.slice(0, TOP_SELLERS);
+  const rest = items.slice(TOP_SELLERS);
+  const restSales = rest.reduce((sum, item) => sum + item.sales, 0);
+  // A whole percentage for words and the bar's length; the amounts stay pesewas.
+  const share = (sales: number) => (total > 0 ? Math.round((sales / total) * 100) : 0);
+
+  return (
+    <div className="flex flex-1 flex-col gap-3">
+      <ol aria-label="Best sellers by sales" className="-mx-2 flex flex-col gap-1">
+        {top.map((item, index) => (
+          <li key={item.name}>
+            <Link
+              to={itemLink(item.name)}
+              className="flex flex-col gap-2 rounded-(--radius-control) px-2 py-2.5 transition-colors hover:bg-muted/60"
+            >
+              <span className="flex items-center justify-between gap-4">
+                <span className="flex min-w-0 items-baseline gap-3">
+                  <span className="w-3 shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {index + 1}
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium">{item.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {item.quantity} sold, {share(item.sales)}% of sales
+                    </span>
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="font-mono text-sm">{cedis(item.sales)}</span>
+                  <ChevronRight
+                    size={14}
+                    strokeWidth={1.75}
+                    className="text-muted-foreground"
+                    aria-hidden
+                  />
+                </span>
+              </span>
+              <span className="ml-6 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <span
+                  className="block h-full rounded-full bg-chart-1"
+                  // At least a sliver, so a small seller still shows.
+                  style={{ width: `${Math.max(2, share(item.sales))}%` }}
+                />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {rest.length > 0 && (
+        <p className="mt-auto flex items-center justify-between gap-4 border-t pt-3 text-sm text-muted-foreground">
+          <span>
+            {rest.length === 1 ? '1 other item' : `${rest.length} other items`}, {share(restSales)}%
+            of sales
+          </span>
+          <span className="font-mono">{cedis(restSales)}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function DrawerSummary({ closes, to }: { closes: Period['drawerCloses']; to: string }) {
   let short = 0;
   let shortAmount = 0;
