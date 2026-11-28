@@ -16,3 +16,4 @@ export * from './stock.js';
 export * from './sync.js';
 export * from './tenancy.js';
 export * from './tenants.js';
+export * from './visits.js';

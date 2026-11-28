@@ -647,6 +647,32 @@ function seed(tenant: string | null) {
       byDay,
     });
   }
+  // Where the store's visitors came from over the last 7 days (Reports' online store tiles).
+  {
+    const rows = [
+      { source: 'whatsapp', visits: 268, orderedVisits: 44, orders: 47, sales: 281_000 },
+      { source: 'instagram', visits: 412, orderedVisits: 38, orders: 41, sales: 236_000 },
+      { source: 'direct', visits: 190, orderedVisits: 12, orders: 12, sales: 63_000 },
+      { source: 'tiktok', visits: 96, orderedVisits: 5, orders: 5, sales: 27_500 },
+      { source: 'qr', visits: 41, orderedVisits: 9, orders: 9, sales: 48_000 },
+      { source: 'google', visits: 23, orderedVisits: 2, orders: 2, sales: 11_000 },
+      { source: 'snapchat', visits: 9, orderedVisits: 0, orders: 0, sales: 0 },
+    ].sort((a, b) => b.visits - a.visits);
+    const sum = (key: 'visits' | 'orderedVisits' | 'orders' | 'sales') =>
+      rows.reduce((total, row) => total + row[key], 0);
+    queryClient.setQueryData(['store-report', tenant, daysAgo(6), today], {
+      from: daysAgo(6),
+      to: today,
+      visits: sum('visits'),
+      orderedVisits: sum('orderedVisits'),
+      orders: sum('orders') + 3,
+      sales: sum('sales') + 14_500,
+      bySource: rows,
+      untracked: { orders: 3, sales: 14_500 },
+      byDay: [],
+      countingSince: daysAgo(4),
+    });
+  }
   queryClient.setQueryData(['storefront', tenant], {
     enabled: true,
     takingOrders: true,

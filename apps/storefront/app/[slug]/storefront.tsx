@@ -36,7 +36,8 @@ import { useLockScroll } from '../../lib/lock-scroll';
 import { useMenuNav } from '../../lib/menu-nav';
 import { ghs } from '../../lib/money';
 import { phoneWords } from '../../lib/words';
-import { placeOrder } from '../actions';
+import { currentVisit, touchVisit, type Visit } from '../../lib/visit';
+import { placeOrder, recordVisit } from '../actions';
 
 type Screen = 'store' | 'info' | 'order' | 'paying';
 type Fulfilment = 'PICKUP' | 'DELIVERY';
@@ -125,6 +126,20 @@ export function Storefront({ store }: { store: Store }) {
     window.scrollTo(0, screen === 'store' ? menuScroll.current : 0);
   }, [screen]);
 
+  // Counted once per visit, by where it came from (28 Nov: the dashboard's Reports). Each
+  // order placed carries the visit, so its sale is put down to the same place.
+  const visit = useRef<Visit | null>(null);
+  useEffect(() => {
+    const now = currentVisit(store.slug, {
+      search: window.location.search,
+      referrer: document.referrer,
+      host: window.location.host,
+      framed: window.self !== window.top,
+    });
+    visit.current = now?.visit ?? null;
+    if (now?.fresh) void recordVisit(store.slug, now.visit);
+  }, [store.slug]);
+
   // The cart kept in this browser comes back once the page is on screen.
   useEffect(() => {
     setCart(loadCart(store.slug));
@@ -198,6 +213,7 @@ export function Storefront({ store }: { store: Store }) {
           onEmpty={() => change(() => [])}
           setQuantity={setQuantity}
           onPick={openSheet}
+          visitNow={() => visit.current}
           onPlaced={placed}
         />
         {sheet}
@@ -1331,6 +1347,7 @@ function OrderScreen({
   onEmpty,
   setQuantity,
   onPick,
+  visitNow,
   onPlaced,
 }: {
   store: Store;
@@ -1346,6 +1363,8 @@ function OrderScreen({
   setQuantity: (uid: string, quantity: number) => void;
   /** Adding one more thing from "People also add": the item's own sheet opens. */
   onPick: (item: StoreItem) => void;
+  /** The visit this order is placed in; null where visits aren't counted (the preview). */
+  visitNow: () => Visit | null;
   onPlaced: (result: { token: string; payUrl: string | null }) => void;
 }) {
   // One order per visit to this page: sending it again after a lost answer records it once.
@@ -1456,22 +1475,28 @@ function OrderScreen({
     if (!ready || busy || !payment) return;
     setBusy(true);
     setProblem(null);
-    const result = await placeOrder(store.slug, {
-      orderId,
-      type: fulfilment,
-      lines: priced.map((line) => ({
-        itemId: line.itemId,
-        ...(line.variantId ? { variantId: line.variantId } : {}),
-        optionIds: line.optionIds,
-        quantity: line.quantity,
-      })),
-      customer: { name: name.trim(), phone: phoneToSend },
-      ...(fulfilment === 'DELIVERY' && zone
-        ? { delivery: { zoneId: zone.id, address: address.trim() } }
-        : {}),
-      ...(note.trim() ? { note: note.trim() } : {}),
-      payment,
-    });
+    const visit = visitNow();
+    if (visit) touchVisit(store.slug, visit);
+    const result = await placeOrder(
+      store.slug,
+      {
+        orderId,
+        type: fulfilment,
+        lines: priced.map((line) => ({
+          itemId: line.itemId,
+          ...(line.variantId ? { variantId: line.variantId } : {}),
+          optionIds: line.optionIds,
+          quantity: line.quantity,
+        })),
+        customer: { name: name.trim(), phone: phoneToSend },
+        ...(fulfilment === 'DELIVERY' && zone
+          ? { delivery: { zoneId: zone.id, address: address.trim() } }
+          : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+        payment,
+      },
+      visit,
+    );
     if (!result.ok) {
       setProblem(result.message);
       setBusy(false);

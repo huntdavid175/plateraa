@@ -48,6 +48,11 @@ export const orders = pgTable(
     payOnCollection: boolean().notNull().default(false),
     /** Online orders: the unguessable key to the customer's status page. */
     trackToken: text().unique(),
+    /**
+     * Online orders: the store visit it was placed in (`store_visits.id`), for where it came from.
+     * No foreign key: a visit is only ever looked up within the same business. Never synced.
+     */
+    visitId: text(),
     customerId: text().references(() => customers.id),
     deliveryAddress: text(),
     deliveryZoneId: text().references(() => deliveryZones.id),

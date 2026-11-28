@@ -1,5 +1,6 @@
 'use server';
 
+import { headers } from 'next/headers';
 import {
   OFFLINE,
   api,
@@ -10,6 +11,7 @@ import {
 } from '../lib/api';
 import type { CartLine } from '../lib/cart';
 import { chatTurn, type ChatMessage, type ChatResult } from '../lib/chat';
+import type { Visit } from '../lib/visit';
 
 /**
  * What the customer's browser asks the storefront's server to do. Each passes the request on to
@@ -18,9 +20,28 @@ import { chatTurn, type ChatMessage, type ChatResult } from '../lib/chat';
  */
 type Failed = { ok: false; message: string };
 
+/** The visit as the API takes it: with which app the page is open in, from this request. */
+async function visitWithAgent(visit: Visit) {
+  const userAgent = (await headers()).get('user-agent')?.slice(0, 500);
+  return { ...visit, ...(userAgent ? { userAgent } : {}) };
+}
+
+/** Counts a visit to the store. Never fails the page: a visit that can't be counted isn't. */
+export async function recordVisit(slug: string, visit: Visit): Promise<void> {
+  try {
+    await api.POST('/api/public/stores/{slug}/visits', {
+      params: { path: { slug } },
+      body: await visitWithAgent(visit),
+    });
+  } catch {
+    // Not counted; the order placed in it still names the visit.
+  }
+}
+
 export async function placeOrder(
   slug: string,
-  body: PlaceOrderBody,
+  body: Omit<PlaceOrderBody, 'visit'>,
+  visit: Visit | null,
 ): Promise<
   | { ok: true; token: string; number: string; payUrl: string | null; payProblem: string | null }
   | Failed
@@ -28,7 +49,7 @@ export async function placeOrder(
   try {
     const { data, error, response } = await api.POST('/api/public/stores/{slug}/orders', {
       params: { path: { slug } },
-      body,
+      body: visit ? { ...body, visit: await visitWithAgent(visit) } : body,
     });
     if (!data) return { ok: false, message: messageOf(error, response.status) };
     return { ok: true, ...data };

@@ -1026,6 +1026,53 @@
         ]
       }
     },
+    "/api/reports/store": {
+      "get": {
+        "operationId": "StoreVisitsController_store",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreReportDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "StoreVisits"
+        ]
+      }
+    },
     "/api/orders/{orderId}/refunds": {
       "post": {
         "operationId": "OrderMoneyController_recordRefund",
@@ -2249,6 +2296,39 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "PublicStore"
+        ]
+      }
+    },
+    "/api/public/stores/{slug}/visits": {
+      "post": {
+        "operationId": "PublicStoreController_visit",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -7619,6 +7699,152 @@
         ],
         "additionalProperties": false
       },
+      "StoreReportDto_Output": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "visits": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "orderedVisits": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "orders": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sales": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "bySource": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "instagram",
+                    "whatsapp",
+                    "tiktok",
+                    "facebook",
+                    "snapchat",
+                    "x",
+                    "google",
+                    "qr",
+                    "other",
+                    "direct"
+                  ]
+                },
+                "visits": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "orderedVisits": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "orders": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sales": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "source",
+                "visits",
+                "orderedVisits",
+                "orders",
+                "sales"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "untracked": {
+            "type": "object",
+            "properties": {
+              "orders": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "sales": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "orders",
+              "sales"
+            ],
+            "additionalProperties": false
+          },
+          "byDay": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "visits": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "orders": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "date",
+                "visits",
+                "orders"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "countingSince": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "visits",
+          "orderedVisits",
+          "orders",
+          "sales",
+          "bySource",
+          "untracked",
+          "byDay",
+          "countingSince"
+        ],
+        "additionalProperties": false
+      },
       "RecordRefundDto": {
         "type": "object",
         "properties": {
@@ -10211,6 +10437,31 @@
         ],
         "additionalProperties": false
       },
+      "VisitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "ulid",
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "referrer": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "userAgent": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "PlaceOrderDto": {
         "type": "object",
         "properties": {
@@ -10316,6 +10567,31 @@
             "enum": [
               "ONLINE",
               "CASH"
+            ]
+          },
+          "visit": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "ulid",
+                "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+              },
+              "from": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "referrer": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "userAgent": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "id"
             ]
           }
         },

@@ -120,6 +120,13 @@
       "when": 1793120312200,
       "tag": "0016_platform_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795892760171,
+      "tag": "0017_store_visits",
+      "breakpoints": true
     }
   ]
 }

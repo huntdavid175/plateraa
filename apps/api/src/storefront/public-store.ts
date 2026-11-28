@@ -36,6 +36,7 @@ import {
   orders,
   paymentLinks,
   sql,
+  storeVisits,
   tenantSettings,
   tenants,
   withPlatform,
@@ -53,7 +54,9 @@ import {
   hoursWords,
   isOpenAt,
   opensWords,
+  referrerHost,
   storeHoursSchema,
+  storeSourceOf,
   phoneSchema,
   sub,
   type Pesewas,
@@ -144,6 +147,23 @@ class StoreDto extends createZodDto(
   }),
 ) {}
 
+/**
+ * One visit to the store, as its page saw it (28 Nov: where customers come from). The storefront
+ * makes the id; the source is worked out here from the rest. Nothing about the person is kept.
+ */
+const visitSchema = z.object({
+  id: z.ulid(),
+  /** The tag on the link they came through (`?from=instagram`). */
+  from: z.string().trim().max(40).optional(),
+  /** The page that sent them, when the browser said. */
+  referrer: z.string().trim().max(500).optional(),
+  /** Which app the page is open in, from the user agent. */
+  userAgent: z.string().max(500).optional(),
+});
+type VisitInput = z.infer<typeof visitSchema>;
+
+class VisitDto extends createZodDto(visitSchema) {}
+
 const placeOrderSchema = z.object({
   /** Made by the storefront when checkout opens: sending the same order twice records it once. */
   orderId: z.ulid(),
@@ -165,6 +185,8 @@ const placeOrderSchema = z.object({
   delivery: z.object({ zoneId: z.ulid(), address: text(300) }).optional(),
   note: text(300).optional(),
   payment: z.enum(['ONLINE', 'CASH']),
+  /** The visit the order was placed in, so its sale is put down to where the visit came from. */
+  visit: visitSchema.optional(),
 });
 type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
 
@@ -239,6 +261,8 @@ export class PublicStoreService {
   private readonly perStore = new RateLimit(60, 10 * 60_000);
   private readonly perPhone = new RateLimit(6, 10 * 60_000);
   private readonly perOrder = new RateLimit(20, 60_000);
+  /** Visits counted per store: far more than a food vendor sees, so a script can't swamp it. */
+  private readonly visitsPerStore = new RateLimit(600, 10 * 60_000);
 
   constructor(
     @Inject(DATABASE) private readonly database: DatabaseHandle,
@@ -426,6 +450,31 @@ export class PublicStoreService {
   }
 
   /**
+   * Counts a visit to the store. The same visit sent again is kept once, and past the limit a
+   * visit simply isn't counted: the customer's page never hears about it either way.
+   */
+  async visit(slug: string, input: VisitInput) {
+    const tenant = await this.tenantOf(slug);
+    if (!this.visitsPerStore.tryTake(`visits:${tenant.id}`)) return;
+    await withTenant(this.db, tenant.id, (tx) => this.noteVisit(tx, tenant.id, input));
+  }
+
+  /** Keeps a visit, once: by the order that came from it, if its page couldn't say so first. */
+  private async noteVisit(tx: Tx, tenantId: string, input: VisitInput) {
+    const { date } = await businessToday(tx);
+    await tx
+      .insert(storeVisits)
+      .values({
+        id: input.id,
+        tenantId,
+        businessDate: date,
+        source: storeSourceOf(input),
+        referrerHost: referrerHost(input.referrer),
+      })
+      .onConflictDoNothing();
+  }
+
+  /**
    * Places an online order. Paid online: the Moolre link is made at once and the customer sent to
    * it. Cash on pickup: it's cooked first and paid when collected.
    */
@@ -564,6 +613,7 @@ export class PublicStoreService {
 
     const status = settings.storefrontAcceptFirst ? 'NEW' : 'CONFIRMED';
     const token = randomBytes(16).toString('base64url');
+    if (input.visit) await this.noteVisit(tx, tenantId, input.visit);
     await tx.insert(orders).values({
       id: input.orderId,
       tenantId,
@@ -577,6 +627,7 @@ export class PublicStoreService {
       status,
       payOnCollection: input.payment === 'CASH',
       trackToken: token,
+      visitId: input.visit?.id ?? null,
       customerId,
       deliveryAddress: input.delivery?.address ?? null,
       deliveryZoneId: zone?.id ?? null,
@@ -840,6 +891,12 @@ export class PublicStoreController {
   @ApiOkResponse({ type: StoreDto.Output })
   getStore(@Param('slug') slug: string) {
     return this.store.store(slug);
+  }
+
+  @Post('stores/:slug/visits')
+  @HttpCode(204)
+  async visit(@Param('slug') slug: string, @Body() body: VisitDto): Promise<void> {
+    await this.store.visit(slug, body);
   }
 
   @Post('stores/:slug/orders')

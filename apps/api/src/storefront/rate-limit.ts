@@ -36,6 +36,14 @@ export class RateLimit {
     this.count(key);
   }
 
+  /** Counts one for `key` when there's room, and says whether there was; never refuses. */
+  tryTake(key: string): boolean {
+    const now = Date.now();
+    if (this.recent(key, now).length >= this.max) return false;
+    this.count(key);
+    return true;
+  }
+
   private recent(key: string, now: number) {
     return (this.hits.get(key) ?? []).filter((at) => now - at < this.windowMs);
   }

@@ -293,8 +293,13 @@ export class SyncService {
         const { costPrice: _itemCost, ...itemColumns } = getTableColumns(items);
         const { costPrice: _variantCost, ...variantColumns } = getTableColumns(itemVariants);
         const { costPrice: _lineCost, ...orderItemColumns } = getTableColumns(orderItems);
-        // The customer's key to an online order's status page stays with the customer.
-        const { trackToken: _trackToken, ...orderColumns } = getTableColumns(orders);
+        // The customer's key to an online order's status page stays with the customer, and the
+        // store visit it came from is for the dashboard's reports only.
+        const {
+          trackToken: _trackToken,
+          visitId: _visitId,
+          ...orderColumns
+        } = getTableColumns(orders);
 
         const firstSync = !cursor;
         const orderScope = firstSync

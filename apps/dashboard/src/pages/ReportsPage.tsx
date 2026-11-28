@@ -23,6 +23,7 @@ import { useSession } from '../lib/session';
 import { EXPENSE_WORDS, METHOD_WORDS, TYPE_WORDS } from '../lib/words';
 import { Page } from '../ui/Page';
 import { ReportDays } from './report-days';
+import { StoreSourceTiles } from './store-sources';
 
 /**
  * The days a report is held against, and how to say them after "on": the 7 days before the last
@@ -399,6 +400,12 @@ function Report({
           />
         )}
       </Tile>
+
+      <StoreSourceTiles
+        from={period.from}
+        to={period.to}
+        ordersLink={links.orders({ source: 'STOREFRONT' })}
+      />
 
       <Tile title="Staff" className="col-span-2">
         {period.staff.length === 0 ? (

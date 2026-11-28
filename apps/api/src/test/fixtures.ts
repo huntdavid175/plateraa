@@ -127,6 +127,7 @@ export async function seedMenu(
 /** Child tables first, so foreign keys never block a delete. */
 const TENANT_TABLES = [
   'business_notes',
+  'store_visits',
   'daily_reports',
   'audit_events',
   'sync_commands',

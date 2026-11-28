@@ -388,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StoreVisitsController_store"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{orderId}/refunds": {
         parameters: {
             query?: never;
@@ -798,6 +814,22 @@ export interface paths {
         get: operations["PublicStoreController_getStore"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/stores/{slug}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublicStoreController_visit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2111,6 +2143,32 @@ export interface components {
                 payments: number;
             }[];
         };
+        StoreReportDto_Output: {
+            from: string;
+            to: string;
+            visits: number;
+            orderedVisits: number;
+            orders: number;
+            sales: number;
+            bySource: {
+                /** @enum {string} */
+                source: "instagram" | "whatsapp" | "tiktok" | "facebook" | "snapchat" | "x" | "google" | "qr" | "other" | "direct";
+                visits: number;
+                orderedVisits: number;
+                orders: number;
+                sales: number;
+            }[];
+            untracked: {
+                orders: number;
+                sales: number;
+            };
+            byDay: {
+                date: string;
+                visits: number;
+                orders: number;
+            }[];
+            countingSince: string | null;
+        };
         RecordRefundDto: {
             /** Format: ulid */
             refundId: string;
@@ -2651,6 +2709,13 @@ export interface components {
                 }[];
             }[];
         };
+        VisitDto: {
+            /** Format: ulid */
+            id: string;
+            from?: string;
+            referrer?: string;
+            userAgent?: string;
+        };
         PlaceOrderDto: {
             /** Format: ulid */
             orderId: string;
@@ -2678,6 +2743,13 @@ export interface components {
             note?: string;
             /** @enum {string} */
             payment: "ONLINE" | "CASH";
+            visit?: {
+                /** Format: ulid */
+                id: string;
+                from?: string;
+                referrer?: string;
+                userAgent?: string;
+            };
         };
         PlacedDto_Output: {
             token: string;
@@ -3771,6 +3843,28 @@ export interface operations {
             };
         };
     };
+    StoreVisitsController_store: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreReportDto_Output"];
+                };
+            };
+        };
+    };
     OrderMoneyController_recordRefund: {
         parameters: {
             query?: never;
@@ -4534,6 +4628,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreDto_Output"];
                 };
+            };
+        };
+    };
+    PublicStoreController_visit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisitDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

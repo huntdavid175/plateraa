@@ -12,6 +12,7 @@ import { CashController, CashService } from './cash';
 import { DailyReports } from './daily';
 import { emptyDay } from './figures';
 import { PeriodController, PeriodService } from './period';
+import { StoreVisitsController, StoreVisitsService } from './store-visits';
 
 class DayQueryDto extends createZodDto(
   z.object({
@@ -118,7 +119,7 @@ export class ReportsController {
 }
 
 @Module({
-  controllers: [ReportsController, PeriodController, CashController],
-  providers: [DaySummaryService, PeriodService, CashService, DailyReports],
+  controllers: [ReportsController, PeriodController, CashController, StoreVisitsController],
+  providers: [DaySummaryService, PeriodService, CashService, DailyReports, StoreVisitsService],
 })
 export class ReportsModule {}

@@ -301,11 +301,73 @@ describe.skipIf(!hasDatabase())('the online store (against Neon, pretend Moolre)
     await request(server()).post(`/api/public/orders/${res.body.token}/pay`).expect(400);
   });
 
+  it('counts visits by where they came from, and puts online sales down to them', async () => {
+    const visit = (body: object) =>
+      request(server()).post(`/api/public/stores/${slug}/visits`).send(body).expect(204);
+    const instagram = { id: ulid(), from: 'instagram' };
+    await visit(instagram);
+    await visit(instagram); // sent twice, counted once
+    await visit({ id: ulid(), referrer: 'https://www.google.com/' });
+    await visit({ id: ulid(), userAgent: 'Mozilla/5.0 (Linux; Android 13) Instagram 312.0' });
+    await visit({ id: ulid() });
+    await request(server())
+      .post('/api/public/stores/no-such-store/visits')
+      .send({ id: ulid() })
+      .expect(404);
+
+    // Sobolo only (the jollof portions are kept for the tests below), paid in cash when it's
+    // collected, so each counts as a sale at once: 10.00 apiece.
+    const sobolo = { lines: [{ itemId: menu.sobolo, quantity: 1 }], payment: 'CASH' };
+    await place(order({ ...sobolo, visit: instagram })).expect(201);
+    // A visit the page couldn't count is counted with its order.
+    const whatsapp = { id: ulid(), from: 'whatsapp' };
+    const res = await place(order({ ...sobolo, visit: whatsapp })).expect(201);
+    const [saved] = await inTenant((tx) =>
+      tx
+        .select({ visitId: orders.visitId })
+        .from(orders)
+        .where(eq(orders.trackToken, res.body.token)),
+    );
+    expect(saved?.visitId).toBe(whatsapp.id);
+
+    const report = await asOwner(
+      request(server()).get('/api/reports/store').query({ from: today, to: today }),
+    ).expect(200);
+    expect(report.body).toMatchObject({
+      visits: 5,
+      orderedVisits: 2,
+      // W1 (paid online) and W2 (cash) came before visits were counted.
+      orders: 4,
+      sales: 16_000,
+      untracked: { orders: 2, sales: 14_000 },
+      countingSince: today,
+      byDay: [{ date: today, visits: 5, orders: 4 }],
+    });
+    expect(report.body.bySource).toEqual([
+      { source: 'instagram', visits: 2, orderedVisits: 1, orders: 1, sales: 1000 },
+      expect.objectContaining({ visits: 1 }),
+      expect.objectContaining({ visits: 1 }),
+      expect.objectContaining({ visits: 1 }),
+    ]);
+    const bySource = Object.fromEntries(
+      (report.body.bySource as { source: string }[]).map((row) => [row.source, row]),
+    );
+    expect(bySource.whatsapp).toEqual({
+      source: 'whatsapp',
+      visits: 1,
+      orderedVisits: 1,
+      orders: 1,
+      sales: 1000,
+    });
+    expect(bySource.google).toMatchObject({ visits: 1, orders: 0, sales: 0 });
+    expect(bySource.direct).toMatchObject({ visits: 1, orders: 0 });
+  });
+
   it('holds online orders for Accept when the store asks for it', async () => {
     await saveSettings({ acceptFirst: true });
     const res = await place(order()).expect(201);
     const tracked = await request(server()).get(`/api/public/orders/${res.body.token}`).expect(200);
-    expect(tracked.body).toMatchObject({ number: 'W3', status: 'NEW', acceptsFirst: true });
+    expect(tracked.body).toMatchObject({ number: 'W5', status: 'NEW', acceptsFirst: true });
   });
 
   it('refuses orders while the store isn’t taking them, and keeps the Online store off the team', async () => {

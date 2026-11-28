@@ -13,6 +13,12 @@ export const fetchPeriod = (from: string, to: string) =>
 
 export type Period = Awaited<ReturnType<typeof fetchPeriod>>;
 
+/** The online store's visits and sales by where they came from, over the same days. */
+export const fetchStoreReport = (from: string, to: string) =>
+  call(api.GET('/api/reports/store', { params: { query: { from, to } } }));
+
+export type StoreReport = Awaited<ReturnType<typeof fetchStoreReport>>;
+
 /** The hour with the most orders (the earlier one on a tie), or null when there were none. */
 export function busiestHour<T extends { hour: number; orders: number }>(byHour: T[]): T | null {
   let best: T | null = null;

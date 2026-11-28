@@ -1,11 +1,14 @@
 import {
+  SHARE_SOURCES,
   STORE_DAYS,
+  STORE_SOURCE_NAMES,
   STOREFRONT_LOOKS,
   STOREFRONT_THEMES,
   clockAt,
   hoursWords,
   isOpenAt,
   opensWords,
+  taggedStoreLink,
   timeWords,
   type StoreDay,
   type StoreHours,
@@ -156,6 +159,8 @@ function OnlineStore({ store }: { store: Storefront }) {
               busy={saving.isPending}
               onSave={(hours) => saving.mutate({ ...saved, hours })}
             />
+
+            <ShareTile url={store.url} />
 
             <Tile title="Look" className="col-span-2">
               <ThemePicker theme={saved.theme} onChange={(theme) => set({ theme })} />
@@ -767,8 +772,55 @@ function StoreDetails({
   );
 }
 
+/** Where each link goes, in the vendor's words; the link itself is what Copy gives. */
+const SHARE_HINTS: Record<(typeof SHARE_SOURCES)[number], string> = {
+  instagram: 'For your bio, posts and stories',
+  whatsapp: 'For chats, groups and your status',
+  tiktok: 'For your bio and videos',
+  facebook: 'For your page and posts',
+  snapchat: 'For your stories',
+  x: 'For your posts',
+};
+
+/**
+ * A link for each place the store is shared (28 Nov, user request): the same store, tagged with
+ * where it was posted, so Reports can say which places bring visitors and sales. WhatsApp and
+ * Instagram often open a plain link without saying where it came from.
+ */
+function ShareTile({ url }: { url: string }) {
+  return (
+    <Tile title="Share your store" className="col-span-2 lg:col-span-4">
+      <p className="text-sm text-text-secondary">
+        Post the link made for each place. Reports then shows which places bring you customers and
+        sales. The QR code has its own.
+      </p>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {SHARE_SOURCES.map((source) => {
+          const link = taggedStoreLink(url, source);
+          return (
+            <li
+              key={source}
+              className="flex items-center gap-3 rounded-(--radius-panel) bg-muted/60 py-2 pr-2 pl-3"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-medium">{STORE_SOURCE_NAMES[source]}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {SHARE_HINTS[source]}
+                </span>
+              </span>
+              <CopyButton value={link} label="Copy" />
+            </li>
+          );
+        })}
+      </ul>
+    </Tile>
+  );
+}
+
 /** The store's link as a QR code: to print for the counter, or put on a post. */
-function QrCodeContent({ url, onClose }: { url: string; onClose: () => void }) {
+function QrCodeContent({ url: plain, onClose }: { url: string; onClose: () => void }) {
+  // Tagged, so visits from the printed code show as such on Reports.
+  const url = taggedStoreLink(plain, 'qr');
   const qr = useMemo(() => {
     const code = qrcode(0, 'M');
     code.addData(url);

@@ -37,6 +37,7 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
   - photos: one per menu item, plus the store's cover picture and logo, kept in Cloudflare R2 (`apps/api/src/photos`);
   - eighteen store looks since 19 Nov, Classic in black and white (`STOREFRONT_LOOKS` in `@brixx/shared`): the owner picks the page colour, and the top band, text and buttons follow it, in light and dark, with every look's contrast checked by a test.
   - 15 Sep: the tablet rings a chime and shows a note for each new online order, and notes each payment link texted, paid or failed (`apps/mobile/AGENTS.md`, Alerts).
+  - 28 Nov: **where visitors come from** (user request): the storefront counts each visit by its source (`store_visits`, migration 0017) and an online order carries its visit, so Reports shows visits and online sales by source; the Online store page gives a link for each place (Instagram, WhatsApp, TikTok, …) and the QR code its own, since WhatsApp and Instagram often hide where a visit came from.
   - Still open: trying the chime (needs the EAS build of 15 Sep) and Accept on the tablet, and a real order placed from a phone.
 - **Phase 3.1–3.2, the dashboard** (12 Sep), built slice by slice to the user's Figma Make design. See `apps/dashboard/AGENTS.md`.
   - **Being rebuilt from 9 Oct** (user decision) with shadcn/ui and Arc (uiarc.dev) in a new look, one screen per commit; Today is now called Home. See `apps/dashboard/AGENTS.md`, Design.
@@ -136,6 +137,7 @@ packages/ui         web components (empty so far)
 - `sync-commands.ts`: Zod command schemas plus `COMMAND_CAPABILITY`.
 - `storefront.ts`: `STOREFRONT_THEMES` and `STOREFRONT_LOOKS`, each store look's light and dark colours. In light mode every look now stands on white and shows its colour in the top band and the buttons (16 Sep); dark mode keeps the look's own dark shade. `storefront.test.ts` checks every look's contrast.
 - `store-hours.ts`: the week the online store keeps — `StoreHours` (a day each, with `open`, `from`, `to`), `isOpenAt`, `nextOpening`, `opensWords` ("Opens tomorrow at 8:00 am") and `hoursWords` ("Mon–Fri 8:00 am – 8:00 pm · Sun closed"), all in the store's own timezone. A closing time earlier than the opening one runs past midnight.
+- `store-sources.ts`: where the online store's visitors come from — `STORE_SOURCES` (keys never change once used), `STORE_SOURCE_NAMES`, `SHARE_SOURCES` (the places that get their own link), `taggedStoreLink` (`?from=instagram`) and `storeSourceOf`: the link's tag first, then the site or Android app that sent the visit, then the app it's open in, else Direct.
 - `pin.ts`, `phone.ts`, `enums.ts` (`TENANT_STATUSES` is ACTIVE, SUSPENDED, PENDING and DECLINED), `menu-templates.ts`.
 
 ## Commands
