@@ -19,6 +19,7 @@ import SegmentedControl from '@/components/arc/segmented-control/segmented-contr
 import { Select } from '@/components/arc/select/select';
 import { Switch } from '@/components/arc/switch/switch';
 import { Bento, Cedis, Tile } from '@/components/app/bento';
+import { PickedDays } from '@/components/app/day-range';
 import { DateField } from '@/components/app/day-picker';
 import { CediInput, PlainField } from '@/components/app/money-field';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -125,7 +126,7 @@ export function ExpensesPage() {
     >
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SegmentedControl
               label="Which days"
               options={[...RANGES]}
@@ -133,15 +134,12 @@ export function ExpensesPage() {
               onValueChange={(value) => choose(value as Range)}
             />
             {range === 'pick' && (
-              <>
-                <DateField
-                  label="From"
-                  date={dates.from}
-                  max={today}
-                  onPick={(from) => change({ from })}
-                />
-                <DateField label="To" date={dates.to} max={today} onPick={(to) => change({ to })} />
-              </>
+              <PickedDays
+                from={dates.from}
+                to={dates.to}
+                today={today}
+                onPick={(from, to) => change({ from, to })}
+              />
             )}
           </div>
           {chips.length > 0 && (

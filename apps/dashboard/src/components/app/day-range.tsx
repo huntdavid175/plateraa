@@ -1,6 +1,9 @@
 import { useSearchParams } from 'react-router';
+import {
+  DateRangePicker,
+  type DateRangePreset,
+} from '@/components/arc/date-range-picker/date-range-picker';
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control';
-import { DateField } from '@/components/app/day-picker';
 import { lastMonth, shiftDays } from '../../lib/expenses';
 import { todayHere } from '../../lib/money';
 
@@ -51,16 +54,43 @@ export function useDayRange() {
       next === 'week' ? {} : next === 'pick' ? { range: next, from, to } : { range: next },
       { replace: true },
     );
-  const pickDay = (key: 'from' | 'to', value: string) => {
-    if (value) setParams({ range: 'pick', from, to, [key]: value }, { replace: true });
-  };
-  return { range, from, to, today, problem, choose, pickDay };
+  const pickDays = (first: string, last: string) =>
+    setParams({ range: 'pick', from: first, to: last }, { replace: true });
+  return { range, from, to, today, problem, choose, pickDays };
 }
 
-/** The choice of days, and the two date fields when they're picked. */
+/** YYYY-MM-DD to a local Date and back, for the range picker. */
+const toDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+};
+const fromDate = (date: Date) => date.toLocaleDateString('en-CA');
+const daysBack = (today: Date, days: number) =>
+  new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
+
+/**
+ * Shortcuts inside the calendar. The three common ranges already have their own buttons beside
+ * it, so these are the others people reach for; none is longer than the API's 92 days.
+ */
+const PICK_PRESETS: DateRangePreset[] = [
+  { label: 'Today', range: (today) => ({ start: today, end: today }) },
+  {
+    label: 'Yesterday',
+    range: (today) => ({ start: daysBack(today, 1), end: daysBack(today, 1) }),
+  },
+  { label: 'Last 14 days', range: (today) => ({ start: daysBack(today, 13), end: today }) },
+  { label: 'Last 30 days', range: (today) => ({ start: daysBack(today, 29), end: today }) },
+  { label: 'Last 90 days', range: (today) => ({ start: daysBack(today, 89), end: today }) },
+];
+
+/**
+ * The choice of days and, when they're picked, one calendar for both ends (28 Nov, user request:
+ * the two From and To fields wrapped onto their own lines). Arc's range picker: tap the first day,
+ * then the last, then Apply.
+ */
 export function DayRangePicker({ days }: { days: ReturnType<typeof useDayRange> }) {
   return (
-    <div className="flex flex-wrap items-end gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <SegmentedControl
         label="Which days"
         options={[...RANGES]}
@@ -68,21 +98,33 @@ export function DayRangePicker({ days }: { days: ReturnType<typeof useDayRange> 
         onValueChange={(value) => days.choose(value as Range)}
       />
       {days.range === 'pick' && (
-        <>
-          <DateField
-            label="From"
-            date={days.from}
-            max={days.today}
-            onPick={(day) => days.pickDay('from', day)}
-          />
-          <DateField
-            label="To"
-            date={days.to}
-            max={days.today}
-            onPick={(day) => days.pickDay('to', day)}
-          />
-        </>
+        <PickedDays from={days.from} to={days.to} today={days.today} onPick={days.pickDays} />
       )}
     </div>
+  );
+}
+
+/** One calendar for picked days, first to last, up to today (Reports, Cash, Expenses). */
+export function PickedDays({
+  from,
+  to,
+  today,
+  onPick,
+}: {
+  from: string;
+  to: string;
+  today: string;
+  onPick: (from: string, to: string) => void;
+}) {
+  return (
+    <DateRangePicker
+      label="Days to show"
+      value={{ start: toDate(from), end: toDate(to) }}
+      maxDate={toDate(today)}
+      presets={PICK_PRESETS}
+      weekStartsOn={1}
+      locale="en-GB"
+      onChange={(picked) => onPick(fromDate(picked.start), fromDate(picked.end))}
+    />
   );
 }
