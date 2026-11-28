@@ -24,6 +24,7 @@ import { DAY_MS, DayRangePicker, useDayRange, type Range } from '@/components/ap
 import { Change } from '@/components/app/change';
 import { PanelLine } from '@/components/app/panel';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { lastMonth, shiftDays } from '../lib/expenses';
 import { cedis, hourLabel, hourRange, longDate, shortDate, chartCedis } from '../lib/money';
 import type { BackTo } from '../lib/orders';
@@ -241,38 +242,7 @@ function Report({
         </Tile>
       )}
 
-      <Tile title="Profit and loss" className="col-span-2">
-        <TileRows>
-          <PanelLine
-            label="Money in"
-            value={cedis(totals.moneyIn)}
-            to={links.orders({ method: 'CASH,LINK' })}
-          />
-          {totals.platformOwed > 0 && (
-            <PanelLine
-              label="Owed by Bolt and Chowdeck, after commission"
-              value={`+${cedis(totals.platformOwed - totals.commissionEstimate)}`}
-              to={links.orders({ method: 'PLATFORM' })}
-            />
-          )}
-          <PanelLine
-            label="Purchases"
-            value={`-${cedis(totals.purchases)}`}
-            to={links.expenses({ kind: 'purchase' })}
-          />
-          <PanelLine
-            label="Other expenses"
-            value={`-${cedis(totals.otherExpenses)}`}
-            to={links.expenses({ kind: 'other' })}
-          />
-          <PanelLine
-            strong
-            label="Profit"
-            value={cedis(totals.profit)}
-            tone={totals.profit < 0 && 'text-danger'}
-          />
-        </TileRows>
-      </Tile>
+      <ProfitAndLoss totals={totals} links={links} />
 
       <Tile title="Best sellers" className="col-span-2">
         {period.byItem.length === 0 ? (
@@ -458,6 +428,132 @@ function Report({
 }
 
 /** Short, over and exact over the report's days, each opening the Cash page for them. */
+/** An amount with a real minus sign (−, not a hyphen), and no sign at all on nothing. */
+const signed = (sign: '+' | '−', amount: number) =>
+  amount === 0 ? cedis(0) : `${sign}${cedis(Math.abs(amount))}`;
+
+/** A whole percentage, for words and bar lengths; the amounts stay pesewas. */
+const percentOf = (part: number, whole: number) =>
+  whole > 0 ? Math.round((part / whole) * 100) : 0;
+
+/**
+ * Profit and loss (28 Nov, user request: "is this the best way?"). Profit is the answer, so it
+ * leads, in green or red, with the share of what came in that was kept. One bar shows where the
+ * money went: kept as profit, purchases, other expenses. The sums sit underneath, quieter, each
+ * with its bar colour. In a loss the bar is the money spent, with the part beyond what came in red.
+ */
+function ProfitAndLoss({
+  totals,
+  links,
+}: {
+  totals: Period['totals'];
+  links: ReturnType<typeof linksFor>;
+}) {
+  const platform = totals.platformOwed - totals.commissionEstimate;
+  // Everything that came in (or is owed), which the expenses and the profit split between them.
+  const earned = totals.moneyIn + platform;
+  const loss = totals.profit < 0;
+  const parts = loss
+    ? [
+        {
+          key: 'covered',
+          label: 'Covered by money in',
+          amount: earned,
+          colour: 'bg-foreground/25',
+        },
+        { key: 'over', label: 'More than came in', amount: -totals.profit, colour: 'bg-danger' },
+      ]
+    : [
+        { key: 'profit', label: 'Kept as profit', amount: totals.profit, colour: 'bg-success' },
+        {
+          key: 'purchases',
+          label: 'Purchases',
+          amount: totals.purchases,
+          colour: 'bg-foreground/35',
+        },
+        {
+          key: 'other',
+          label: 'Other expenses',
+          amount: totals.otherExpenses,
+          colour: 'bg-foreground/15',
+        },
+      ];
+  const whole = loss ? totals.moneyOut : earned;
+  const shown = parts.filter((part) => part.amount > 0);
+  const label = (text: string, colour?: string) => (
+    <span className="flex min-w-0 items-center gap-2.5 text-text-secondary">
+      {colour && <span className={cn('size-2 shrink-0 rounded-full', colour)} aria-hidden />}
+      <span className="truncate">{text}</span>
+    </span>
+  );
+
+  return (
+    <Tile title="Profit and loss" className="col-span-2">
+      <div className="flex flex-col gap-1">
+        <span
+          className={cn(
+            'font-heading text-3xl leading-none font-medium tracking-[-0.03em] tabular-nums',
+            loss ? 'text-danger' : totals.profit > 0 && 'text-success',
+          )}
+        >
+          {loss ? signed('−', totals.profit) : cedis(totals.profit)}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {loss
+            ? `A loss: ${cedis(totals.moneyOut)} went out, ${cedis(earned)} came in`
+            : earned > 0
+              ? `Profit, ${percentOf(totals.profit, earned)}% of what came in`
+              : 'Nothing came in on these days'}
+        </span>
+      </div>
+      {shown.length > 0 && (
+        <div
+          role="img"
+          aria-label={shown
+            .map((part) => `${part.label} ${percentOf(part.amount, whole)}%`)
+            .join(', ')}
+          className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+        >
+          {shown.map((part) => (
+            <span
+              key={part.key}
+              className={cn('h-full first:rounded-l-full last:rounded-r-full', part.colour)}
+              // At least a sliver, so a small part still shows.
+              style={{ flexGrow: Math.max(part.amount, whole / 50), flexBasis: 0 }}
+            />
+          ))}
+        </div>
+      )}
+      {/* The sums sit at the foot of the tile, however tall the tile beside it makes it. */}
+      <div className="flex-1" />
+      <TileRows>
+        <PanelLine
+          label={label('Money in', loss ? 'bg-foreground/25' : undefined)}
+          value={cedis(totals.moneyIn)}
+          to={links.orders({ method: 'CASH,LINK' })}
+        />
+        {totals.platformOwed > 0 && (
+          <PanelLine
+            label={label('Owed by Bolt and Chowdeck, after commission')}
+            value={signed('+', platform)}
+            to={links.orders({ method: 'PLATFORM' })}
+          />
+        )}
+        <PanelLine
+          label={label('Purchases', loss ? undefined : 'bg-foreground/35')}
+          value={signed('−', totals.purchases)}
+          to={links.expenses({ kind: 'purchase' })}
+        />
+        <PanelLine
+          label={label('Other expenses', loss ? undefined : 'bg-foreground/15')}
+          value={signed('−', totals.otherExpenses)}
+          to={links.expenses({ kind: 'other' })}
+        />
+      </TileRows>
+    </Tile>
+  );
+}
+
 /** How many best sellers the tile names; the rest are summed in one line (28 Nov, user request). */
 const TOP_SELLERS = 3;
 
