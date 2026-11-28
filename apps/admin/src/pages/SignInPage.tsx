@@ -8,7 +8,7 @@ import { PasswordField } from '@/components/arc/password-field/password-field';
 import { signIn } from '@/lib/api';
 import { queryClient } from '@/lib/query';
 import { session, useToken } from '@/lib/session';
-import { Centered } from '@/ui/Page';
+import { PlatformTickets } from '@/components/app/platform-tickets';
 
 export function SignInPage() {
   const token = useToken();
@@ -30,38 +30,62 @@ export function SignInPage() {
   if (token) return <Navigate to={from} replace />;
 
   return (
-    <Centered title="Brixx Admin" subtitle="For the Brixx team. Vendors sign in on the dashboard.">
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          signingIn.mutate();
-        }}
-      >
-        <Input
-          label="Email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <PasswordField
-          label="Password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        {signingIn.error && (
-          <Alert tone="danger" title="Couldn’t sign in">
-            {signingIn.error.message}
-          </Alert>
-        )}
-        <Button type="submit" size="lg" loading={signingIn.isPending} className="w-full">
-          Sign in
-        </Button>
-      </form>
-    </Centered>
+    <div className="flex min-h-full flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(440px,560px)]">
+      <div className="flex flex-col px-4 py-6 md:px-8">
+        <img src="/wordmark.png" alt="Brixx" className="h-7 w-auto self-start" />
+        <main className="flex flex-1 justify-center pt-10 pb-6 lg:items-center lg:py-10">
+          <div className="flex w-full max-w-sm flex-col gap-8">
+            <div className="flex flex-col gap-2">
+              <h1 className="font-heading text-3xl leading-[1.1] font-medium tracking-[-0.03em]">
+                Brixx Admin
+              </h1>
+              <p className="text-text-secondary">
+                For the Brixx team. Vendors sign in on the dashboard.
+              </p>
+            </div>
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                signingIn.mutate();
+              }}
+            >
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+              <PasswordField
+                label="Password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              {signingIn.error && (
+                <Alert tone="danger" title="Couldn’t sign in">
+                  {signingIn.error.message}
+                </Alert>
+              )}
+              <Button type="submit" size="lg" loading={signingIn.isPending} className="w-full">
+                Sign in
+              </Button>
+            </form>
+          </div>
+        </main>
+      </div>
+      {/* Beside the form on a laptop, held to the screen's height; under it on a phone. */}
+      <aside className="flex p-3 pt-0 lg:sticky lg:top-0 lg:h-svh lg:pt-3">
+        <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14">
+          <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-pretty lg:text-4xl">
+            Every Brixx business, as it happens.
+          </p>
+          <PlatformTickets className="flex-1" />
+        </div>
+      </aside>
+    </div>
   );
 }
