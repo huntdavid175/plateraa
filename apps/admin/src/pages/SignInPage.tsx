@@ -8,7 +8,7 @@ import { PasswordField } from '@/components/arc/password-field/password-field';
 import { signIn } from '@/lib/api';
 import { queryClient } from '@/lib/query';
 import { session, useToken } from '@/lib/session';
-import { PlatformTickets } from '@/components/app/platform-tickets';
+import { BusinessMap } from '@/components/app/business-map';
 
 export function SignInPage() {
   const token = useToken();
@@ -81,9 +81,10 @@ export function SignInPage() {
       <aside className="flex p-3 pt-0 lg:sticky lg:top-0 lg:h-svh lg:pt-3">
         <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14">
           <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-pretty lg:text-4xl">
-            Every Brixx business, as it happens.
+            Every Brixx business, <br className="hidden sm:inline" />
+            as it happens.
           </p>
-          <PlatformTickets className="flex-1" />
+          <BusinessMap className="flex-1" />
         </div>
       </aside>
     </div>
