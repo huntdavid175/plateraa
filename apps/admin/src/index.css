@@ -220,23 +220,27 @@ body {
 }
 
 /*
- * The map beside sign-in (components/app/business-map.tsx): a ring spreads from a business when
- * it takes an order, and fades. Never drawn for reduced motion.
+ * The squares behind sign-in (components/app/square-field.tsx): each lights up slowly and goes
+ * out again, on its own delay. Hidden for reduced motion, leaving the still grid.
  */
-.map-ping {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: map-ping 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.square-twinkle {
+  opacity: 0;
+  animation: square-twinkle 4s ease-in-out infinite;
 }
 
-@keyframes map-ping {
-  from {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  to {
+@keyframes square-twinkle {
+  0%,
+  100% {
     opacity: 0;
-    transform: scale(6);
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .square-twinkle {
+    display: none;
   }
 }
 
