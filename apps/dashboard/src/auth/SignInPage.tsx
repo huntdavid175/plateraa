@@ -8,10 +8,43 @@ import { PasswordField } from '@/components/arc/password-field/password-field';
 import { signIn } from '../lib/api';
 import { useSlow } from '../lib/query';
 import { session, useSession } from '../lib/session';
-import { Centered } from '../ui/Page';
+import { OrderTickets } from './OrderTickets';
 
 export function SignInPage() {
   const { token } = useSession();
+
+  if (token) return <Navigate to="/businesses" replace />;
+
+  return (
+    <div className="flex min-h-full flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(440px,560px)]">
+      <div className="flex flex-col px-4 py-6 md:px-8">
+        <img src="/wordmark.png" alt="Brixx" className="h-7 w-auto self-start" />
+        <main className="flex flex-1 justify-center pt-10 pb-6 lg:items-center lg:py-10">
+          <div className="flex w-full max-w-sm flex-col gap-8">
+            <div className="flex flex-col gap-2">
+              <h1 className="font-heading text-3xl leading-[1.1] font-medium tracking-[-0.03em]">
+                Welcome back
+              </h1>
+              <p className="text-text-secondary">Sign in to see how your business is doing.</p>
+            </div>
+            <SignInForm />
+          </div>
+        </main>
+      </div>
+      {/* Beside the form on a laptop, held to the screen's height; under it on a phone. */}
+      <aside className="flex p-3 pt-0 lg:sticky lg:top-0 lg:h-svh lg:pt-3">
+        <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14">
+          <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-balance lg:text-4xl">
+            Know how the counter is doing, wherever you are.
+          </p>
+          <OrderTickets className="flex-1" />
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function SignInForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const signingIn = useMutation({
@@ -22,10 +55,8 @@ export function SignInPage() {
   });
   const slow = useSlow(signingIn.isPending);
 
-  if (token) return <Navigate to="/businesses" replace />;
-
   return (
-    <Centered title="Sign in" subtitle="For owners and managers.">
+    <>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -68,6 +99,6 @@ export function SignInPage() {
           Create an account
         </Link>
       </p>
-    </Centered>
+    </>
   );
 }
