@@ -95,12 +95,15 @@ function StageLine({ stage }: { stage: JoinStage }) {
 function Stages({ stage }: { stage: JoinStage }) {
   return (
     <aside aria-label="Joining Brixx" className="flex p-3 pt-0 lg:sticky lg:top-0 lg:h-svh lg:pt-3">
-      {/* Tighter on a short laptop screen, so the note at the bottom still shows. */}
-      <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14 lg:[@media(max-height:800px)]:gap-6 lg:[@media(max-height:800px)]:pt-8">
+      {/*
+        Tighter on a short laptop screen, and on a very short one without each step's detail line,
+        so the note at the bottom still shows.
+      */}
+      <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14 lg:[@media(max-height:800px)]:gap-6 lg:[@media(max-height:800px)]:pt-8 lg:[@media(max-height:800px)]:pb-6">
         <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-balance lg:text-4xl lg:[@media(max-height:800px)]:text-3xl">
           From the notebook to Brixx in three steps.
         </p>
-        <ol className="flex flex-col gap-3">
+        <ol className="flex flex-col gap-3 lg:[@media(max-height:680px)]:gap-2">
           {STAGES.map((item, index) => {
             const number = index + 1;
             const done = number < stage;
@@ -109,7 +112,7 @@ function Stages({ stage }: { stage: JoinStage }) {
               <li
                 key={item.title}
                 aria-current={current ? 'step' : undefined}
-                className="ticket-torn ticket-arrive flex flex-col gap-2 rounded-t-(--radius-panel) bg-(--surface) px-5 pt-4 pb-6 text-foreground"
+                className="ticket-torn ticket-arrive flex flex-col gap-2 rounded-t-(--radius-panel) bg-(--surface) px-5 pt-4 pb-6 text-foreground lg:[@media(max-height:680px)]:gap-1 lg:[@media(max-height:680px)]:pt-3"
                 style={{ animationDelay: `${200 + index * 450}ms` }}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -131,7 +134,9 @@ function Stages({ stage }: { stage: JoinStage }) {
                   <p className={cx('font-medium', !current && !done && 'text-text-secondary')}>
                     {item.title}
                   </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{item.detail}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground lg:[@media(max-height:680px)]:hidden">
+                    {item.detail}
+                  </p>
                 </div>
               </li>
             );

@@ -32,9 +32,10 @@ export function SignInPage() {
         </main>
       </div>
       {/* Beside the form on a laptop, held to the screen's height; under it on a phone. */}
+      {/* Tighter on a short laptop screen, so "Sales today" always stays inside the panel. */}
       <aside className="flex p-3 pt-0 lg:sticky lg:top-0 lg:h-svh lg:pt-3">
-        <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14">
-          <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-balance lg:text-4xl">
+        <div className="flex flex-1 flex-col gap-8 rounded-(--radius-surface) bg-(--accent) px-6 pt-8 pb-6 text-(--accent-foreground) lg:gap-10 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14 lg:[@media(max-height:800px)]:gap-6 lg:[@media(max-height:800px)]:pt-8 lg:[@media(max-height:800px)]:pb-6">
+          <p className="max-w-md font-heading text-3xl leading-[1.08] font-medium tracking-[-0.035em] text-balance lg:text-4xl lg:[@media(max-height:800px)]:text-3xl">
             Know how the counter is doing, wherever you are.
           </p>
           <OrderTickets className="flex-1" />

@@ -176,9 +176,12 @@ export function OrderTickets({ className }: { className?: string }) {
 
   return (
     <div className={cx('flex min-h-0 flex-col', className)} aria-hidden>
-      {/* As many tickets as the screen has room for, fading out at the bottom. */}
+      {/*
+        As many tickets as the screen has room for, fading out at the bottom. On a laptop the
+        stack gives way first (down to one ticket), so the total below never runs off the panel.
+      */}
       <div
-        className="relative min-h-[16rem] flex-1 overflow-hidden"
+        className="relative min-h-[16rem] flex-1 overflow-hidden lg:min-h-[7.5rem]"
         style={{ maskImage: 'linear-gradient(to bottom, #000 70%, transparent)' }}
       >
         {day.tickets.map((ticket, index) => (
@@ -194,9 +197,9 @@ export function OrderTickets({ className }: { className?: string }) {
           </div>
         ))}
       </div>
-      <div className="mt-6 flex items-end justify-between gap-6 border-t border-current/25 pt-5">
+      <div className="mt-6 flex shrink-0 items-end justify-between gap-6 border-t border-current/25 pt-5 lg:[@media(max-height:800px)]:mt-4 lg:[@media(max-height:800px)]:pt-4">
         <p className="pb-1 text-sm opacity-85">Sales today</p>
-        <span className="[--foreground:var(--accent-foreground)] lg:[--text-3xl:var(--text-4xl)]">
+        <span className="[--foreground:var(--accent-foreground)] lg:[@media(min-height:801px)]:[--text-3xl:var(--text-4xl)]">
           {/* Display only: the amount stays integer pesewas. */}
           <AnimatedCounter value={day.sales / 100} prefix="GH₵" decimals={2} />
         </span>
