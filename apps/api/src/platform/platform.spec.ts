@@ -204,6 +204,47 @@ describe.skipIf(!hasDatabase())('the admin console (against Neon)', () => {
     });
   });
 
+  it('works out Brixx’s planned 2% on Moolre payments only, each payment rounded', async () => {
+    const { pool } = app.get<DatabaseHandle>(DATABASE);
+    const location = await pool.query<{ id: string }>(
+      'select id from locations where tenant_id = $1 limit 1',
+      [vendor.tenantId],
+    );
+    const orderId = ulid();
+    await pool.query(
+      `insert into orders (id, tenant_id, location_id, display_number, business_date, source,
+         arrival_method, type, status, subtotal, total, amount_paid, created_by, created_at_device)
+       values ($1, $2, $3, '901', (now() at time zone 'Africa/Accra')::date, 'POS', 'MANUAL',
+         'PICKUP', 'COMPLETED', 3450, 3450, 3450, $4, now())`,
+      [orderId, vendor.tenantId, location.rows[0]!.id, vendor.ownerStaffId],
+    );
+    // 2% of 1225 is 24.5 → 25, twice; the cash payment is the vendor's alone.
+    for (const [method, amount] of [
+      ['LINK', 1225],
+      ['LINK', 1225],
+      ['CASH', 1000],
+    ] as const) {
+      await pool.query(
+        `insert into payments (id, tenant_id, order_id, method, status, amount, collected_by, created_at_device)
+         values ($1, $2, $3, $4, 'CONFIRMED', $5, $6, now())`,
+        [ulid(), vendor.tenantId, orderId, method, amount, vendor.ownerStaffId],
+      );
+    }
+
+    const analytics = await as(support, request(server()).get('/api/platform/analytics'))
+      .query({ days: 7 })
+      .expect(200);
+    const row = analytics.body.businesses.find((b: { id: string }) => b.id === vendor.tenantId);
+    expect(row).toMatchObject({ moolre: 2450, brixxFee: 50 });
+    expect(analytics.body.brixx.feeBps).toBe(200);
+    expect(analytics.body.brixx.daily).toHaveLength(7);
+    expect(analytics.body.brixx.fee).toBe(
+      analytics.body.brixx.daily.reduce((sum: number, d: { fee: number }) => sum + d.fee, 0),
+    );
+    const overview = await as(support, request(server()).get('/api/platform/overview')).expect(200);
+    expect(overview.body.brixxToday.fee).toBeGreaterThanOrEqual(50);
+  });
+
   it('answers Home, Analytics, Health and search', async () => {
     const overview = await as(support, request(server()).get('/api/platform/overview')).expect(200);
     expect(overview.body.byHour).toHaveLength(24);

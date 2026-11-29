@@ -13,6 +13,7 @@ import {
   type DataColumn,
 } from '@/components/arc/sortable-data-table/sortable-data-table';
 import { Loading, ShareDonut, TableScroll, TrendLine } from '@/components/app/admin';
+import { Cedis } from '@/components/app/bento';
 import { Panel } from '@/components/app/panel';
 import { api, call, type Analytics } from '@/lib/api';
 import {
@@ -73,6 +74,89 @@ function Body({ children }: { children: ReactNode }) {
   return <div className="border-t px-5 py-4">{children}</div>;
 }
 
+/** One figure in a row of them inside a panel, divided by hairlines (no cards in cards). */
+function Figure({
+  label,
+  children,
+  note,
+}: {
+  label: string;
+  children: ReactNode;
+  note: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 px-5 py-4">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      {children}
+      <span className="text-xs text-muted-foreground">{note}</span>
+    </div>
+  );
+}
+
+/**
+ * Brixx's planned 2% of what customers paid through Moolre. An estimate: nothing is collected
+ * until the split is decided, so it never reads as money Brixx holds.
+ */
+function BrixxShare({ a }: { a: Analytics | undefined }) {
+  const b = a?.brixx;
+  const rate = b ? `${b.feeBps / 100}%` : '2%';
+  return (
+    <Panel
+      title={`Brixx’s ${rate}`}
+      description={`An estimate, not collected yet: ${rate} of what customers paid through Moolre (payment links and paid online orders), by the day the money came in. How Brixx takes it is still to be decided.`}
+    >
+      {!a || !b ? (
+        <Loading lines={5} />
+      ) : (
+        <>
+          <div className="grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <Figure
+              label={`Brixx’s ${rate}, this period`}
+              note={
+                <>
+                  <ChangeText now={b.fee} before={b.previous.fee} /> vs the period before
+                </>
+              }
+            >
+              <Cedis amount={b.fee} />
+            </Figure>
+            <Figure
+              label="Paid through Moolre"
+              note={`${count(b.payments)} payment${b.payments === 1 ? '' : 's'} at ${b.businesses} business${b.businesses === 1 ? '' : 'es'}`}
+            >
+              <Cedis amount={b.moolre} />
+            </Figure>
+            <Figure
+              label="The period before"
+              note={`on ${wholeCedis(b.previous.moolre)} via Moolre`}
+            >
+              <Cedis amount={b.previous.fee} />
+            </Figure>
+          </div>
+          <Body>
+            <BarChart
+              label={`Brixx’s ${rate} each day`}
+              period={`${shortDay(a.from)} to ${shortDay(a.to)}`}
+              averageLabel="Average a day"
+              valueLabel={`Brixx’s ${rate}`}
+              showAverage={false}
+              categoryLabel="Day"
+              height={180}
+              formatValue={Math.max(...b.daily.map((d) => d.fee)) >= 1000 ? wholeCedis : cedis}
+              data={b.daily.map((d, i) => ({
+                key: d.date,
+                label: shortDay(d.date),
+                axisLabel: i % Math.ceil(b.daily.length / 6) === 0 ? shortDay(d.date) : undefined,
+                value: d.fee,
+              }))}
+            />
+          </Body>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 const ITEM_COLUMNS: DataColumn<Item>[] = [
   { key: 'name', label: 'Item', sortable: true },
   { key: 'quantity', label: 'Sold', sortable: true, numeric: true },
@@ -131,6 +215,15 @@ export function AnalyticsPage() {
       sortable: true,
       numeric: true,
       render: (v) => <span className="whitespace-nowrap">{wholeCedis(v as number)}</span>,
+    },
+    {
+      key: 'brixxFee',
+      label: 'Brixx’s 2%',
+      sortable: true,
+      numeric: true,
+      render: (v) => (
+        <span className="whitespace-nowrap">{cedis((v as number | undefined) ?? 0)}</span>
+      ),
     },
     {
       key: 'averageOrder',
@@ -273,6 +366,9 @@ export function AnalyticsPage() {
             [0, 1, 2, 3, 4, 5, 6, 7].map((i) => <CardSkeleton key={i} />)
           )}
         </section>
+
+        {/* Optional for the minutes Vercel has this page out before Render has the API. */}
+        {(!a || (a.brixx as Analytics['brixx'] | undefined)) && <BrixxShare a={a} />}
 
         <Panel
           title="Orders per day"

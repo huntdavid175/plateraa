@@ -25,7 +25,7 @@ import {
   withTenant,
   type Tx,
 } from '@brixx/db';
-import type { TenantStatus } from '@brixx/shared';
+import { BRIXX_FEE_BPS, type TenantStatus } from '@brixx/shared';
 import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { ulid } from 'ulid';
 import { recordAudit } from '../audit/audit';
@@ -55,6 +55,15 @@ export const DUE = sql`(o.total - case when o.delivery_fee_collected_by = 'RIDER
 export const AWAITING = sql`(o.status in ('NEW', 'CONFIRMED') and not o.pay_on_collection and o.amount_paid < ${DUE} and coalesce((select ts.require_payment_before_prep from tenant_settings ts where ts.tenant_id = o.tenant_id), true))`;
 /** Orders that went ahead (as `countsAsSale`, over `orders o`): not cancelled, and not waiting for payment. */
 export const SALE = sql`o.status not in ('CANCELLED', 'REFUNDED') and o.deleted_at is null and not ${AWAITING}`;
+/** A confirmed payment through Moolre (a payment link or a paid online order), over `payments p`. */
+export const MOOLRE_PAID = sql`p.method = 'LINK' and p.status = 'CONFIRMED' and p.deleted_at is null`;
+/** The Ghana day a payment came in, over `payments p`. */
+export const PAID_ON = sql`(p.created_at at time zone 'Africa/Accra')::date`;
+/**
+ * Brixx's planned share of one payment (`BRIXX_FEE_BPS`), rounded half-up to the pesewa as
+ * `bpsOf` does, so day, business and period figures add up exactly. Not collected yet.
+ */
+export const BRIXX_FEE = sql`((p.amount * ${sql.raw(String(BRIXX_FEE_BPS))} + 5000) / 10000)`;
 
 const iso = (at: Date | string | null | undefined) => (at ? new Date(at).toISOString() : null);
 const isUlid = (id: string) => /^[0-9A-HJKMNP-TV-Z]{26}$/.test(id);

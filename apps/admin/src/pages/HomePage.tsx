@@ -162,7 +162,7 @@ export function HomePage() {
 
         <section
           aria-label="Today in numbers"
-          className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1"
         >
           {data ? (
             <>
@@ -182,6 +182,18 @@ export function HomePage() {
                     : 'paid, or in the kitchen'
                 }
               />
+              {/* Optional for the minutes Vercel has this page out before Render has the API. */}
+              {(data.brixxToday as Overview['brixxToday'] | undefined) && (
+                <MetricCard
+                  label="Brixx’s 2%, in cedis"
+                  value={Math.round(data.brixxToday.fee / 100)}
+                  context={
+                    data.brixxToday.moolre
+                      ? `${cedis(data.brixxToday.fee)} via Moolre, not collected yet`
+                      : 'no Moolre payments yet today'
+                  }
+                />
+              )}
               <MetricCard
                 label="Businesses trading"
                 value={data.activeBusinessesToday}
@@ -199,7 +211,7 @@ export function HomePage() {
               />
             </>
           ) : (
-            [0, 1, 2, 3].map((i) => (
+            [0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="rounded-(--radius-surface) border bg-card p-5">
                 <Skeleton lines={2} />
               </div>

@@ -2830,6 +2830,10 @@ export interface components {
                 orders: number;
                 value: number;
             };
+            brixxToday: {
+                moolre: number;
+                fee: number;
+            };
             activeBusinessesToday: number;
             ordersSameTimeLastWeek: number;
             businesses: {
@@ -2927,6 +2931,22 @@ export interface components {
                 value: number;
                 businesses: number;
             }[];
+            brixx: {
+                feeBps: number;
+                moolre: number;
+                fee: number;
+                payments: number;
+                businesses: number;
+                previous: {
+                    moolre: number;
+                    fee: number;
+                };
+                daily: {
+                    moolre: number;
+                    fee: number;
+                    date: string;
+                }[];
+            };
             funnel: {
                 requested: number;
                 approved: number;
@@ -2958,6 +2978,8 @@ export interface components {
                 averageOrder: number;
                 cancelled: number;
                 onlineShare: number;
+                moolre: number;
+                brixxFee: number;
             }[];
             previousDaily: number[];
             losses: {

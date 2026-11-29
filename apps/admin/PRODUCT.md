@@ -31,7 +31,7 @@ The console Brixx runs on: let new vendors in, keep the ones already in working,
 - Lives in `apps/admin`, its own Vite app, against the same NestJS API (`/api/platform/*`), with the same Better Auth login. A `platform_staff` table gives a login its Brixx role.
 - The server enforces every permission; hiding a button is only tidiness.
 - Every action that changes something is audited with the Brixx person who did it.
-- Money is integer pesewas, shown with `formatCedis`. Brixx never holds vendors' money, so platform figures are "orders through Brixx", never revenue Brixx earned. Brixx's own fee (the split) isn't decided yet: don't show it.
+- Money is integer pesewas, shown with `formatCedis`. Brixx never holds vendors' money, so platform figures are "orders through Brixx", never revenue Brixx earned. **Brixx's own 2%** (29 Nov, user decision) shows as an estimate: 2% (`BRIXX_FEE_BPS`) of what customers paid through Moolre (payment links and paid online orders; never cash or delivery apps), always labelled "not collected yet", because how Brixx takes it (the split) isn't decided.
 - Bolt Food and Chowdeck aren't connected yet.
 
 ## Brand Commitments

@@ -3,7 +3,18 @@ import { sql, withPlatform } from '@brixx/db';
 import { ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
 import { DATABASE, type DatabaseHandle } from '../database/database.module';
 import { auditRows } from './audit-log';
-import { AWAITING, DUE, linksWhere, PlatformBusinesses, SALE, TODAY } from './businesses';
+import { BRIXX_FEE_BPS } from '@brixx/shared';
+import {
+  AWAITING,
+  BRIXX_FEE,
+  DUE,
+  linksWhere,
+  MOOLRE_PAID,
+  PAID_ON,
+  PlatformBusinesses,
+  SALE,
+  TODAY,
+} from './businesses';
 import { Platform } from './guard';
 import { AnalyticsDto, AnalyticsQueryDto, HealthDto, OverviewDto } from './schemas';
 import { platformTablets } from './tablets';
@@ -15,7 +26,10 @@ const num = (value: string | number | null | undefined) => Number(value ?? 0);
 /** A whole number written into the SQL: `date - $1` is ambiguous to Postgres. Only validated counts. */
 const n = (value: number) => sql.raw(String(Math.trunc(value)));
 
-/** Home, Analytics and Health: platform-wide figures. Never Brixx's own takings: there are none. */
+/**
+ * Home, Analytics and Health: platform-wide figures. Brixx holds none of this money; its own
+ * planned 2% of Moolre payments (`BRIXX_FEE`) is shown as an estimate, not collected yet.
+ */
 @Injectable()
 export class PlatformInsights {
   constructor(
@@ -37,6 +51,8 @@ export class PlatformInsights {
         last_week: number;
         awaiting: number;
         awaiting_value: string;
+        moolre: string;
+        fee: string;
       }>(sql`
         select ${TODAY}::text as today,
           (select count(*)::int from orders o where ${SALE} and o.business_date = ${TODAY}) as orders,
@@ -45,7 +61,9 @@ export class PlatformInsights {
           (select count(*)::int from orders o where ${SALE} and o.business_date = ${TODAY} - 7
              and o.created_at <= now() - interval '7 days') as last_week,
           (select count(*)::int from orders o where o.deleted_at is null and ${AWAITING} and o.business_date = ${TODAY}) as awaiting,
-          (select coalesce(sum(${DUE}), 0)::text from orders o where o.deleted_at is null and ${AWAITING} and o.business_date = ${TODAY}) as awaiting_value`);
+          (select coalesce(sum(${DUE}), 0)::text from orders o where o.deleted_at is null and ${AWAITING} and o.business_date = ${TODAY}) as awaiting_value,
+          (select coalesce(sum(p.amount), 0)::text from payments p where ${MOOLRE_PAID} and ${PAID_ON} = ${TODAY}) as moolre,
+          (select coalesce(sum(${BRIXX_FEE}), 0)::text from payments p where ${MOOLRE_PAID} and ${PAID_ON} = ${TODAY}) as fee`);
 
       const statuses = await tx.execute<{ status: string; count: number }>(
         sql`select status, count(*)::int as count from tenants group by status`,
@@ -75,6 +93,7 @@ export class PlatformInsights {
         ordersToday: day.orders,
         valueToday: num(day.value),
         awaitingToday: { orders: day.awaiting, value: num(day.awaiting_value) },
+        brixxToday: { moolre: num(day.moolre), fee: num(day.fee) },
         activeBusinessesToday: day.businesses,
         ordersSameTimeLastWeek: day.last_week,
         businesses: {
@@ -228,6 +247,38 @@ export class PlatformInsights {
         from payments p join orders o on o.id = p.order_id
         where p.status = 'CONFIRMED' and ${anyOrder} group by 1 order by 3 desc`);
 
+      // Brixx's planned 2%, by the day each Moolre payment came in (not the order's day).
+      const paidIn = sql`${PAID_ON} > ${TODAY} - ${n(days)} and ${PAID_ON} <= ${TODAY}`;
+      const paidBefore = sql`${PAID_ON} > ${TODAY} - ${n(days * 2)} and ${PAID_ON} <= ${TODAY} - ${n(days)}`;
+      const brixx = await tx.execute<{
+        moolre: string;
+        fee: string;
+        payments: number;
+        businesses: number;
+        prev_moolre: string;
+        prev_fee: string;
+      }>(sql`
+        select
+          coalesce(sum(p.amount) filter (where ${paidIn}), 0)::text as moolre,
+          coalesce(sum(${BRIXX_FEE}) filter (where ${paidIn}), 0)::text as fee,
+          count(*) filter (where ${paidIn})::int as payments,
+          count(distinct p.tenant_id) filter (where ${paidIn})::int as businesses,
+          coalesce(sum(p.amount) filter (where ${paidBefore}), 0)::text as prev_moolre,
+          coalesce(sum(${BRIXX_FEE}) filter (where ${paidBefore}), 0)::text as prev_fee
+        from payments p where ${MOOLRE_PAID} and ${PAID_ON} > ${TODAY} - ${n(days * 2)}`);
+      const brixxDaily = await tx.execute<{ date: string; moolre: string; fee: string }>(sql`
+        select d::date::text as date, coalesce(sum(p.amount), 0)::text as moolre,
+          coalesce(sum(${BRIXX_FEE}), 0)::text as fee
+        from generate_series(${TODAY} - ${n(days - 1)}, ${TODAY}, interval '1 day') d
+        left join payments p on ${PAID_ON} = d::date and ${MOOLRE_PAID}
+        group by d order by d`);
+      const brixxByTenant = await tx.execute<{ tenant_id: string; moolre: string; fee: string }>(
+        sql`
+        select p.tenant_id, sum(p.amount)::text as moolre, sum(${BRIXX_FEE})::text as fee
+        from payments p where ${MOOLRE_PAID} and ${paidIn} group by 1`,
+      );
+      const brixxOf = new Map(brixxByTenant.rows.map((r) => [r.tenant_id, r]));
+
       const byHour = await tx.execute<{ hour: number; orders: number }>(sql`
         select extract(hour from o.created_at at time zone 'Africa/Accra')::int as hour,
           count(*)::int as orders
@@ -290,6 +341,19 @@ export class PlatformInsights {
           activeBusinesses: t.prev_businesses,
         },
         daily: daily.rows.map((d) => ({ ...d, value: num(d.value) })),
+        brixx: {
+          feeBps: BRIXX_FEE_BPS,
+          moolre: num(brixx.rows[0]?.moolre),
+          fee: num(brixx.rows[0]?.fee),
+          payments: brixx.rows[0]?.payments ?? 0,
+          businesses: brixx.rows[0]?.businesses ?? 0,
+          previous: { moolre: num(brixx.rows[0]?.prev_moolre), fee: num(brixx.rows[0]?.prev_fee) },
+          daily: brixxDaily.rows.map((d) => ({
+            date: d.date,
+            moolre: num(d.moolre),
+            fee: num(d.fee),
+          })),
+        },
         funnel: {
           requested: f.requested,
           approved: f.approved,
@@ -313,6 +377,8 @@ export class PlatformInsights {
           averageOrder: b.orders ? Math.round(num(b.value) / b.orders) : 0,
           cancelled: b.cancelled,
           onlineShare: b.orders ? b.online / b.orders : 0,
+          moolre: num(brixxOf.get(b.id)?.moolre),
+          brixxFee: num(brixxOf.get(b.id)?.fee),
         })),
         previousDaily: previousDaily.rows.map((d) => d.orders),
         losses: {

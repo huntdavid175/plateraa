@@ -299,6 +299,7 @@ const overview: Overview = {
   ordersToday,
   valueToday: ordersToday * 4380,
   awaitingToday: { orders: 2, value: 14_000 },
+  brixxToday: { moolre: 186_450, fee: 3_729 },
   activeBusinessesToday: 9,
   ordersSameTimeLastWeek: Math.round(ordersToday * 0.86),
   businesses: { active: 11, pending: 3, suspended: 1 },
@@ -338,6 +339,13 @@ function analytics(days: number): Analytics {
     };
   });
   const orders = daily.reduce((s, d) => s + d.orders, 0);
+  // About a fifth of the money comes through Moolre; Brixx's planned 2% of it.
+  const brixxDaily = daily.map((d) => {
+    const moolre = Math.round(d.value * (0.16 + rand() * 0.08));
+    return { date: d.date, moolre, fee: Math.round(moolre / 50) };
+  });
+  const brixxMoolre = brixxDaily.reduce((s, d) => s + d.moolre, 0);
+  const brixxFee = brixxDaily.reduce((s, d) => s + d.fee, 0);
   return {
     days,
     from: daily[0]!.date,
@@ -355,6 +363,15 @@ function analytics(days: number): Analytics {
       activeBusinesses: 8,
     },
     daily,
+    brixx: {
+      feeBps: 200,
+      moolre: brixxMoolre,
+      fee: brixxFee,
+      payments: Math.round(orders * 0.19),
+      businesses: 8,
+      previous: { moolre: Math.round(brixxMoolre * 0.82), fee: Math.round(brixxFee * 0.82) },
+      daily: brixxDaily,
+    },
     funnel: {
       requested: 19,
       approved: 15,
@@ -407,6 +424,8 @@ function analytics(days: number): Analytics {
         averageOrder: 3600 + Math.round(rand() * 2400),
         cancelled: Math.round(total * 0.03),
         onlineShare: i % 3 === 2 ? 0 : 0.08 + rand() * 0.3,
+        moolre: Math.round(total * 4200 * 0.2),
+        brixxFee: Math.round((total * 4200 * 0.2) / 50),
       };
     }),
     previousDaily: daily.map((d) => Math.round(d.orders * (0.8 + rand() * 0.15))),

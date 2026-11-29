@@ -71,6 +71,8 @@ export const requestSchema = z.object({
 export class RequestDto extends createZodDto(requestSchema) {}
 
 const daySchema = z.object({ date: z.string(), orders: z.number().int(), value: z.number().int() });
+/** Paid through Moolre, and Brixx's planned 2% of it, each payment rounded as `bpsOf` does. */
+const brixxShareSchema = z.object({ moolre: z.number().int(), fee: z.number().int() });
 
 /** A share of the orders: a key (a type, a source, an area), how many and what they came to. */
 const mixSchema = z.object({ key: z.string(), orders: z.number().int(), value: z.number().int() });
@@ -183,6 +185,8 @@ export class OverviewDto extends createZodDto(
     valueToday: z.number().int(),
     /** Orders waiting for payment before the kitchen starts: not in the figures above yet. */
     awaitingToday: z.object({ orders: z.number().int(), value: z.number().int() }),
+    /** Brixx's planned 2% of today's Moolre payments: an estimate, not collected yet. */
+    brixxToday: brixxShareSchema,
     activeBusinessesToday: z.number().int(),
     /** Same weekday last week, up to the same time of day, for comparison. */
     ordersSameTimeLastWeek: z.number().int(),
@@ -236,6 +240,18 @@ export class AnalyticsDto extends createZodDto(
       activeBusinesses: z.number().int(),
     }),
     daily: z.array(daySchema.extend({ businesses: z.number().int() })),
+    /**
+     * Brixx's planned 2% (`feeBps`) of the money customers paid through Moolre, by the day the
+     * payment came in: an estimate, not collected yet. `moolre` is what it's worked out on.
+     */
+    brixx: z.object({
+      feeBps: z.number().int(),
+      ...brixxShareSchema.shape,
+      payments: z.number().int(),
+      businesses: z.number().int(),
+      previous: brixxShareSchema,
+      daily: z.array(brixxShareSchema.extend({ date: z.string() })),
+    }),
     /** How far businesses have got, all time. */
     funnel: z.object({
       requested: z.number().int(),
@@ -267,6 +283,9 @@ export class AnalyticsDto extends createZodDto(
         cancelled: z.number().int(),
         /** Share of its orders placed on its online store, 0 to 1. */
         onlineShare: z.number(),
+        /** Paid through Moolre in the period, and Brixx's planned 2% of it (not collected). */
+        moolre: z.number().int(),
+        brixxFee: z.number().int(),
       }),
     ),
     /** Orders the day the same distance into the period before, for a dashed comparison line. */

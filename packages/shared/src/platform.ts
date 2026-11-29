@@ -32,3 +32,10 @@ export const PLATFORM_ROLE_CAPABILITIES: Record<PlatformRole, readonly PlatformC
 export function platformCan(role: PlatformRole, capability: PlatformCapability): boolean {
   return PLATFORM_ROLE_CAPABILITIES[role].includes(capability);
 }
+
+/**
+ * Brixx's planned share of money customers pay through Moolre (payment links and paid online
+ * orders): 2%. Not collected yet: how Brixx takes it ("the split") is decided later, so the
+ * admin console shows it as an estimate, never as money Brixx holds (29 Nov, user decision).
+ */
+export const BRIXX_FEE_BPS = 200;
