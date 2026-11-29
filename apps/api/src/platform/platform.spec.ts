@@ -243,6 +243,7 @@ describe.skipIf(!hasDatabase())('the admin console (against Neon)', () => {
     );
     const overview = await as(support, request(server()).get('/api/platform/overview')).expect(200);
     expect(overview.body.brixxToday.fee).toBeGreaterThanOrEqual(50);
+    expect(overview.body.brixxMonth.fee).toBeGreaterThanOrEqual(overview.body.brixxToday.fee);
   });
 
   it('answers Home, Analytics, Health and search', async () => {

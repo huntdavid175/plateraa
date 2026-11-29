@@ -102,8 +102,8 @@ function BrixxShare({ a }: { a: Analytics | undefined }) {
   const rate = b ? `${b.feeBps / 100}%` : '2%';
   return (
     <Panel
-      title={`Brixx’s ${rate}`}
-      description={`An estimate, not collected yet: ${rate} of what customers paid through Moolre (payment links and paid online orders), by the day the money came in. How Brixx takes it is still to be decided.`}
+      title="Gross revenue"
+      description={`${rate} of what customers paid through Moolre (payment links and paid online orders), by the day the money came in. An estimate, not collected yet: how Brixx takes it is still to be decided.`}
     >
       {!a || !b ? (
         <Loading lines={5} />
@@ -111,7 +111,7 @@ function BrixxShare({ a }: { a: Analytics | undefined }) {
         <>
           <div className="grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <Figure
-              label={`Brixx’s ${rate}, this period`}
+              label="This period"
               note={
                 <>
                   <ChangeText now={b.fee} before={b.previous.fee} /> vs the period before
@@ -135,10 +135,10 @@ function BrixxShare({ a }: { a: Analytics | undefined }) {
           </div>
           <Body>
             <BarChart
-              label={`Brixx’s ${rate} each day`}
+              label="Gross revenue each day"
               period={`${shortDay(a.from)} to ${shortDay(a.to)}`}
               averageLabel="Average a day"
-              valueLabel={`Brixx’s ${rate}`}
+              valueLabel="Gross revenue"
               showAverage={false}
               categoryLabel="Day"
               height={180}
@@ -223,7 +223,7 @@ export function AnalyticsPage() {
     },
     {
       key: 'brixxFee',
-      label: 'Brixx’s 2%',
+      label: 'Gross revenue',
       sortable: true,
       numeric: true,
       render: (v) => (

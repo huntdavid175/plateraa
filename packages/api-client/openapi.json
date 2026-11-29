@@ -11006,6 +11006,26 @@
             ],
             "additionalProperties": false
           },
+          "brixxMonth": {
+            "type": "object",
+            "properties": {
+              "moolre": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fee": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "moolre",
+              "fee"
+            ],
+            "additionalProperties": false
+          },
           "activeBusinessesToday": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -11363,6 +11383,7 @@
           "valueToday",
           "awaitingToday",
           "brixxToday",
+          "brixxMonth",
           "activeBusinessesToday",
           "ordersSameTimeLastWeek",
           "businesses",

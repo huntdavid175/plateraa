@@ -53,6 +53,8 @@ export class PlatformInsights {
         awaiting_value: string;
         moolre: string;
         fee: string;
+        month_moolre: string;
+        month_fee: string;
       }>(sql`
         select ${TODAY}::text as today,
           (select count(*)::int from orders o where ${SALE} and o.business_date = ${TODAY}) as orders,
@@ -63,7 +65,11 @@ export class PlatformInsights {
           (select count(*)::int from orders o where o.deleted_at is null and ${AWAITING} and o.business_date = ${TODAY}) as awaiting,
           (select coalesce(sum(${DUE}), 0)::text from orders o where o.deleted_at is null and ${AWAITING} and o.business_date = ${TODAY}) as awaiting_value,
           (select coalesce(sum(p.amount), 0)::text from payments p where ${MOOLRE_PAID} and ${PAID_ON} = ${TODAY}) as moolre,
-          (select coalesce(sum(${BRIXX_FEE}), 0)::text from payments p where ${MOOLRE_PAID} and ${PAID_ON} = ${TODAY}) as fee`);
+          (select coalesce(sum(${BRIXX_FEE}), 0)::text from payments p where ${MOOLRE_PAID} and ${PAID_ON} = ${TODAY}) as fee,
+          (select coalesce(sum(p.amount), 0)::text from payments p where ${MOOLRE_PAID}
+             and ${PAID_ON} >= date_trunc('month', ${TODAY})::date and ${PAID_ON} <= ${TODAY}) as month_moolre,
+          (select coalesce(sum(${BRIXX_FEE}), 0)::text from payments p where ${MOOLRE_PAID}
+             and ${PAID_ON} >= date_trunc('month', ${TODAY})::date and ${PAID_ON} <= ${TODAY}) as month_fee`);
 
       const statuses = await tx.execute<{ status: string; count: number }>(
         sql`select status, count(*)::int as count from tenants group by status`,
@@ -94,6 +100,7 @@ export class PlatformInsights {
         valueToday: num(day.value),
         awaitingToday: { orders: day.awaiting, value: num(day.awaiting_value) },
         brixxToday: { moolre: num(day.moolre), fee: num(day.fee) },
+        brixxMonth: { moolre: num(day.month_moolre), fee: num(day.month_fee) },
         activeBusinessesToday: day.businesses,
         ordersSameTimeLastWeek: day.last_week,
         businesses: {

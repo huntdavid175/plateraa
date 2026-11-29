@@ -2834,6 +2834,10 @@ export interface components {
                 moolre: number;
                 fee: number;
             };
+            brixxMonth: {
+                moolre: number;
+                fee: number;
+            };
             activeBusinessesToday: number;
             ordersSameTimeLastWeek: number;
             businesses: {

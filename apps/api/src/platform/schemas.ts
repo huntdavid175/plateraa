@@ -187,6 +187,8 @@ export class OverviewDto extends createZodDto(
     awaitingToday: z.object({ orders: z.number().int(), value: z.number().int() }),
     /** Brixx's planned 2% of today's Moolre payments: an estimate, not collected yet. */
     brixxToday: brixxShareSchema,
+    /** The same, from the 1st of this month (Ghana time) to today. */
+    brixxMonth: brixxShareSchema,
     activeBusinessesToday: z.number().int(),
     /** Same weekday last week, up to the same time of day, for comparison. */
     ordersSameTimeLastWeek: z.number().int(),

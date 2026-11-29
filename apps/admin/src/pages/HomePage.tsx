@@ -11,6 +11,7 @@ import { MetricCard } from '@/components/arc/metric-card/metric-card';
 import { Skeleton } from '@/components/arc/skeleton/skeleton';
 import { Timeline } from '@/components/arc/timeline/timeline';
 import { Loading } from '@/components/app/admin';
+import { Cedis } from '@/components/app/bento';
 import { emptyIcon, Panel, PanelEmpty, PanelLink, PanelRows } from '@/components/app/panel';
 import { activityEvents } from '@/lib/activity';
 import { api, call, type Overview } from '@/lib/api';
@@ -22,6 +23,7 @@ import {
   longDay,
   tabletAlertWords,
   vendorType,
+  wholeCedis,
   NBSP,
 } from '@/lib/format';
 import { Page } from '@/ui/Page';
@@ -101,6 +103,50 @@ function NeedRow({ need }: { need: Need }) {
   );
 }
 
+/** One of the gross revenue figures, side by side under hairlines (no cards in cards). */
+function RevenueFigure({ label, amount, note }: { label: string; amount: number; note: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 px-5 py-4">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <Cedis amount={amount} />
+      <span className="text-xs text-muted-foreground">{note}</span>
+    </div>
+  );
+}
+
+/**
+ * Brixx's own gross revenue: 2% of what customers paid through Moolre. An estimate until the
+ * split is decided, so it says so; nothing here has reached Brixx.
+ */
+function GrossRevenue({ data }: { data: Overview }) {
+  const month = new Date(`${data.today}T12:00:00Z`).toLocaleString('en-GB', {
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  const via = (moolre: number) =>
+    moolre ? `on ${wholeCedis(moolre)} via Moolre` : 'no Moolre payments yet';
+  return (
+    <Panel
+      title="Gross revenue"
+      description="2% of what customers pay through Moolre. An estimate, not collected yet."
+      action={<PanelLink to="/analytics">Analytics</PanelLink>}
+    >
+      <div className="grid grid-cols-2 divide-x border-t">
+        <RevenueFigure
+          label="Today"
+          amount={data.brixxToday.fee}
+          note={via(data.brixxToday.moolre)}
+        />
+        <RevenueFigure
+          label={`${month} so far`}
+          amount={data.brixxMonth.fee}
+          note={via(data.brixxMonth.moolre)}
+        />
+      </div>
+    </Panel>
+  );
+}
+
 export function HomePage() {
   const overview = useQuery({
     queryKey: ['overview'],
@@ -162,7 +208,7 @@ export function HomePage() {
 
         <section
           aria-label="Today in numbers"
-          className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1"
+          className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4"
         >
           {data ? (
             <>
@@ -182,18 +228,6 @@ export function HomePage() {
                     : 'paid, or in the kitchen'
                 }
               />
-              {/* Optional for the minutes Vercel has this page out before Render has the API. */}
-              {(data.brixxToday as Overview['brixxToday'] | undefined) && (
-                <MetricCard
-                  label="Brixx’s 2%, in cedis"
-                  value={Math.round(data.brixxToday.fee / 100)}
-                  context={
-                    data.brixxToday.moolre
-                      ? `${cedis(data.brixxToday.fee)} via Moolre, not collected yet`
-                      : 'no Moolre payments yet today'
-                  }
-                />
-              )}
               <MetricCard
                 label="Businesses trading"
                 value={data.activeBusinessesToday}
@@ -211,7 +245,7 @@ export function HomePage() {
               />
             </>
           ) : (
-            [0, 1, 2, 3, 4].map((i) => (
+            [0, 1, 2, 3].map((i) => (
               <div key={i} className="rounded-(--radius-surface) border bg-card p-5">
                 <Skeleton lines={2} />
               </div>
@@ -242,32 +276,44 @@ export function HomePage() {
             )}
           </Panel>
 
-          <Panel title="Orders by hour" className="lg:col-span-2">
-            <div className="border-t px-5 py-4">
-              {data ? (
-                <BarChart
-                  label="Orders by hour, Ghana time"
-                  period={longDay(data.today)}
-                  unit="orders"
-                  averageLabel="Average an hour"
-                  valueLabel="Orders"
-                  categoryLabel="Hour"
-                  height={180}
-                  data={data.byHour.slice(6, Math.max(nowHour + 1, 18)).map((value, i) => {
-                    const hour = String(i + 6).padStart(2, '0');
-                    return {
-                      key: hour,
-                      label: `${hour}:00`,
-                      axisLabel: (i + 6) % 3 === 0 ? hour : undefined,
-                      value,
-                    };
-                  })}
-                />
-              ) : (
-                <Skeleton lines={6} />
-              )}
-            </div>
-          </Panel>
+          <div className="flex min-w-0 flex-col gap-4 md:gap-6 lg:col-span-2">
+            {/* Optional for the minutes Vercel has this page out before Render has the API. */}
+            {!data ? (
+              <Panel title="Gross revenue">
+                <Loading lines={3} />
+              </Panel>
+            ) : (
+              (data.brixxMonth as Overview['brixxMonth'] | undefined) && (
+                <GrossRevenue data={data} />
+              )
+            )}
+            <Panel title="Orders by hour">
+              <div className="border-t px-5 py-4">
+                {data ? (
+                  <BarChart
+                    label="Orders by hour, Ghana time"
+                    period={longDay(data.today)}
+                    unit="orders"
+                    averageLabel="Average an hour"
+                    valueLabel="Orders"
+                    categoryLabel="Hour"
+                    height={180}
+                    data={data.byHour.slice(6, Math.max(nowHour + 1, 18)).map((value, i) => {
+                      const hour = String(i + 6).padStart(2, '0');
+                      return {
+                        key: hour,
+                        label: `${hour}:00`,
+                        axisLabel: (i + 6) % 3 === 0 ? hour : undefined,
+                        value,
+                      };
+                    })}
+                  />
+                ) : (
+                  <Skeleton lines={6} />
+                )}
+              </div>
+            </Panel>
+          </div>
         </div>
 
         <Panel

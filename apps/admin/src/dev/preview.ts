@@ -300,6 +300,7 @@ const overview: Overview = {
   valueToday: ordersToday * 4380,
   awaitingToday: { orders: 2, value: 14_000 },
   brixxToday: { moolre: 186_450, fee: 3_729 },
+  brixxMonth: { moolre: 4_812_300, fee: 96_246 },
   activeBusinessesToday: 9,
   ordersSameTimeLastWeek: Math.round(ordersToday * 0.86),
   businesses: { active: 11, pending: 3, suspended: 1 },
