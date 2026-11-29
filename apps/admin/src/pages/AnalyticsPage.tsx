@@ -142,7 +142,12 @@ function BrixxShare({ a }: { a: Analytics | undefined }) {
               showAverage={false}
               categoryLabel="Day"
               height={180}
-              formatValue={Math.max(...b.daily.map((d) => d.fee)) >= 1000 ? wholeCedis : cedis}
+              // The chart makes its own axis steps and average, which needn't be whole pesewas.
+              formatValue={(v) =>
+                Math.max(...b.daily.map((d) => d.fee)) >= 1000
+                  ? wholeCedis(v)
+                  : cedis(Math.round(v))
+              }
               data={b.daily.map((d, i) => ({
                 key: d.date,
                 label: shortDay(d.date),
