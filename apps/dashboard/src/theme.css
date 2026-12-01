@@ -3,7 +3,9 @@
  * (components/arc/foundation.css), set to our palette, so Arc's components, shadcn's (mapped in
  * index.css) and our screens all draw from the same few colours.
  *
- * - The page is a cool off-white, cards are white, text is near-black ink.
+ * - The page and cards are white, text is near-black ink (1 Dec, user request: the page was a
+ *   cool off-white). The sidebar stays dark in both modes: `.sidebar-ink` gives it dark mode's
+ *   colours, so everything inside it (its text, hovers, the account button) follows.
  * - The accent is a burnt orange from the logo's #FC5102, deep enough for white text on it
  *   (4.6:1). The logo itself keeps #FC5102. In dark mode the orange is lighter and carries dark
  *   ink instead, as white on a light orange can't be read.
@@ -12,7 +14,7 @@
  */
 
 :root {
-  --background: #f4f5f2;
+  --background: #ffffff;
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --surface-muted: #eceeea;
@@ -50,7 +52,9 @@
   --radius-surface: 1.125rem;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+.sidebar-ink {
+  color-scheme: dark;
   --background: #0f1012;
   --surface: #17191c;
   --surface-raised: #1d2023;

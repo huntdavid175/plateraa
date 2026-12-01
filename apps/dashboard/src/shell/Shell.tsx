@@ -211,7 +211,9 @@ export function ShellFrame({ me, children }: { me: Me; children: ReactNode }) {
  */
 function AppSidebar({ me, groups }: { me: Me; groups: NavGroup[] }) {
   return (
-    <Sidebar collapsible="icon">
+    // Dark in light mode too (user request, 1 Dec): `.sidebar-ink` in theme.css. The text colour is
+    // set again here, as the wrapper shadcn puts around this sets it outside the dark tokens.
+    <Sidebar collapsible="icon" className="sidebar-ink text-sidebar-foreground">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
