@@ -120,7 +120,16 @@ describe.skipIf(!hasDatabase())('kept daily reports (against Neon)', () => {
       moneyIn: 4500,
       moneyOut: 700,
     });
-    expect(res.body.byItem).toEqual([{ name: 'Jollof rice', quantity: 1, sales: 4500 }]);
+    expect(res.body.byItem).toEqual([
+      {
+        name: 'Jollof rice',
+        quantity: 1,
+        sales: 4500,
+        costedQuantity: 1,
+        costedSales: 4500,
+        cost: 2000,
+      },
+    ]);
     expect(res.body.staff).toEqual([
       { staffId: vendor.ownerStaffId, name: 'Afua', orders: 1, sales: 4500, cash: 5500 },
     ]);

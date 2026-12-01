@@ -158,7 +158,17 @@ describe.skipIf(!hasDatabase())('reports and order lists (against Neon)', () => 
       { date: today, orders: 2, sales: 13500, moneyIn: 10000, moneyOut: 2500 },
     ]);
     // D was cancelled and B is waiting for payment, so neither sobolo counts.
-    expect(res.body.byItem).toEqual([{ name: 'Jollof rice', quantity: 3, sales: 13500 }]);
+    // Each jollof costs GH₵20 to make (its cost price when sold), priced at GH₵45.
+    expect(res.body.byItem).toEqual([
+      {
+        name: 'Jollof rice',
+        quantity: 3,
+        sales: 13500,
+        costedQuantity: 3,
+        costedSales: 13500,
+        cost: 6000,
+      },
+    ]);
     expect(res.body.byCategory).toEqual([{ category: 'GAS', amount: 2500 }]);
     expect(res.body.byType).toEqual([{ type: 'DINE_IN', orders: 2, sales: 13500 }]);
     const byHour = res.body.byHour as { hour: number; orders: number }[];

@@ -2048,6 +2048,9 @@ export interface components {
                 name: string;
                 quantity: number;
                 sales: number;
+                costedQuantity: number;
+                costedSales: number;
+                cost: number;
             }[];
             byCategory: {
                 /** @enum {string} */

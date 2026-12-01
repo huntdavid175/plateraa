@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock,
   Coins,
+  Percent,
   ReceiptText,
   Trophy,
   Users,
@@ -14,6 +15,7 @@ import { Link, useLocation } from 'react-router';
 import { ActivityHeatmap } from '@/components/arc/activity-heatmap/activity-heatmap';
 import { Alert } from '@/components/arc/alert/alert';
 import { Avatar } from '@/components/arc/avatar/avatar';
+import { Badge } from '@/components/arc/badge/badge';
 import { BarChart } from '@/components/arc/bar-chart/bar-chart';
 import { DonutChart } from '@/components/arc/donut-chart/donut-chart';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
@@ -26,10 +28,12 @@ import { PanelLine } from '@/components/app/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { lastMonth, shiftDays } from '../lib/expenses';
+import { marginOf, marginTone } from '../lib/menu';
 import { cedis, hourLabel, hourRange, longDate, shortDate, chartCedis } from '../lib/money';
 import type { BackTo } from '../lib/orders';
 import { busiestHour, fetchPeriod, type Period } from '../lib/reports';
 import { useSession } from '../lib/session';
+import { useMe } from '../shell/Shell';
 import { EXPENSE_WORDS, METHOD_WORDS, TYPE_WORDS } from '../lib/words';
 import { Page } from '../ui/Page';
 import { ReportDays } from './report-days';
@@ -254,6 +258,10 @@ function Report({
         ) : (
           <BestSellers items={period.byItem} itemLink={(name) => links.orders({ item: name })} />
         )}
+      </Tile>
+
+      <Tile title="Margin by dish" className="col-span-2 lg:col-span-4">
+        <DishMargins items={period.byItem} itemLink={(name) => links.orders({ item: name })} />
       </Tile>
 
       <Tile
@@ -627,6 +635,158 @@ function BestSellers({
           <span className="font-mono">{cedis(restSales)}</span>
         </p>
       )}
+    </div>
+  );
+}
+
+const MARGIN_TONES = { green: 'success', amber: 'warning', red: 'danger' } as const;
+
+function MarginBadge({ margin }: { margin: number }) {
+  return (
+    <Badge tone={MARGIN_TONES[marginTone(margin)]} size="sm">
+      {margin}% margin
+    </Badge>
+  );
+}
+
+/**
+ * What each dish kept the owner over these days (30 Nov, user request: cost per dish, so owners
+ * see their margin). Each order line keeps the dish's cost from when it was sold, so a cost
+ * changed today doesn't rewrite last week. The margin is on the dish's own price, as the Menu
+ * page shows it: extras have no cost, so they're left out. The dishes that kept the most come
+ * first; dishes sold with no cost are named underneath, with the way to add one.
+ */
+function DishMargins({
+  items,
+  itemLink,
+}: {
+  items: Period['byItem'];
+  itemLink: (name: string) => string;
+}) {
+  const me = useMe();
+  const setsMenu = me.capabilities.includes('catalog.manage');
+  const costed = items
+    .filter((item) => item.costedQuantity > 0)
+    .map((item) => ({ ...item, kept: item.costedSales - item.cost }))
+    .sort((a, b) => b.kept - a.kept);
+  const uncosted = items.filter((item) => item.costedQuantity === 0);
+
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon={<Percent size={24} strokeWidth={1.75} />}
+        title="No sales on these days"
+        description="What each dish keeps you shows here once orders come in."
+      />
+    );
+  }
+  if (costed.length === 0) {
+    return (
+      <EmptyState
+        icon={<Percent size={24} strokeWidth={1.75} />}
+        title="Add what each dish costs to make"
+        description="Put a cost on each dish in Menu, and every sale from then on shows what it kept you."
+        action={
+          setsMenu ? (
+            <Link
+              to="/menu"
+              className="text-sm font-medium text-foreground underline underline-offset-4"
+            >
+              Go to Menu
+            </Link>
+          ) : undefined
+        }
+      />
+    );
+  }
+
+  const priced = costed.reduce((sum, item) => sum + item.costedSales, 0);
+  const cost = costed.reduce((sum, item) => sum + item.cost, 0);
+  const overall = marginOf(priced, cost);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Dishes sold for</span>
+          <span className="font-mono text-base">{cedis(priced)}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Cost to make</span>
+          <span className="font-mono text-base">{cedis(cost)}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Kept</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={cn('font-mono text-base', priced < cost && 'text-danger')}>
+              {cedis(priced - cost)}
+            </span>
+            {overall !== null && <MarginBadge margin={overall} />}
+          </span>
+        </div>
+      </div>
+
+      <ol aria-label="Dishes by what they kept you" className="-mx-2 flex flex-col">
+        {costed.map((item) => {
+          const margin = marginOf(item.costedSales, item.cost);
+          return (
+            <li key={item.name}>
+              <Link
+                to={itemLink(item.name)}
+                className="flex items-center justify-between gap-4 rounded-(--radius-control) px-2 py-2.5 transition-colors hover:bg-muted/60"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium">{item.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {item.costedQuantity < item.quantity
+                      ? `${item.costedQuantity} of ${item.quantity} sold had a cost`
+                      : `${item.quantity} sold`}
+                    , cost {cedis(item.cost)} of {cedis(item.costedSales)}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {margin !== null && <MarginBadge margin={margin} />}
+                  <span
+                    className={cn(
+                      'w-20 text-right font-mono text-sm sm:w-24',
+                      item.kept < 0 && 'text-danger',
+                    )}
+                  >
+                    {cedis(item.kept)}
+                  </span>
+                  <ChevronRight
+                    size={14}
+                    strokeWidth={1.75}
+                    className="text-muted-foreground"
+                    aria-hidden
+                  />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+
+      <p className="border-t pt-3 text-xs text-muted-foreground">
+        On each dish’s own price, at what it cost when sold. Extras aren’t counted.
+        {uncosted.length > 0 && (
+          <>
+            {' '}
+            No cost yet for {uncosted.map((item) => item.name).join(', ')}.
+            {setsMenu && (
+              <>
+                {' '}
+                <Link
+                  to="/menu"
+                  className="font-medium text-foreground underline underline-offset-4"
+                >
+                  Add costs on Menu
+                </Link>
+              </>
+            )}
+          </>
+        )}
+      </p>
     </div>
   );
 }

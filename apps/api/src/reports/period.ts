@@ -30,7 +30,7 @@ import { Authorized, CurrentActor } from '../identity/guards';
 import type { Actor } from '../identity/request-context';
 import { nullableText } from '../openapi';
 import { DailyReports, daysBetween } from './daily';
-import { emptyDay } from './figures';
+import { emptyDay, type ItemFigures } from './figures';
 
 const MAX_DAYS = 92;
 const DAY_MS = 86_400_000;
@@ -78,8 +78,21 @@ class PeriodDto extends createZodDto(
       z.object({ type: z.enum(ORDER_TYPES), orders: z.number().int(), sales: money }),
     ),
     byMethod: z.array(z.object({ method: z.enum(PAYMENT_METHODS), amount: money })),
-    /** Best sellers first, up to 20. */
-    byItem: z.array(z.object({ name: z.string(), quantity: z.number().int(), sales: money })),
+    /**
+     * Every item sold, best sellers first. The cost is each line's cost price when it was sold:
+     * `costedQuantity` of them had one, priced at `costedSales` (the item's own price, without
+     * extras) and costing `cost` to make. Margin is `costedSales − cost` over `costedSales`.
+     */
+    byItem: z.array(
+      z.object({
+        name: z.string(),
+        quantity: z.number().int(),
+        sales: money,
+        costedQuantity: z.number().int(),
+        costedSales: money,
+        cost: money,
+      }),
+    ),
     byCategory: z.array(z.object({ category: z.enum(EXPENSE_CATEGORIES), amount: money })),
     staff: z.array(
       z.object({
@@ -145,7 +158,7 @@ export class PeriodService {
       const sources = new Map<OrderSource, { orders: number; sales: number }>();
       const types = new Map<OrderType, { orders: number; sales: number }>();
       const methods = new Map<PaymentMethod, number>();
-      const items = new Map<string, { quantity: number; sales: number }>();
+      const items = new Map<string, Omit<ItemFigures, 'name'>>();
       const categories = new Map<ExpenseCategory, number>();
       const staff = new Map<string, { orders: number; sales: number; cash: number }>();
       for (const { day } of figures) {
@@ -164,9 +177,18 @@ export class PeriodService {
         }
         for (const row of day.byMethod) tally(methods, row.method, row.amount);
         for (const row of day.byItem) {
-          const entry = items.get(row.name) ?? { quantity: 0, sales: 0 };
+          const entry = items.get(row.name) ?? {
+            quantity: 0,
+            sales: 0,
+            costedQuantity: 0,
+            costedSales: 0,
+            cost: 0,
+          };
           entry.quantity += row.quantity;
           entry.sales += row.sales;
+          entry.costedQuantity += row.costedQuantity;
+          entry.costedSales += row.costedSales;
+          entry.cost += row.cost;
           items.set(row.name, entry);
         }
         for (const row of day.byCategory) tally(categories, row.category, row.amount);
@@ -251,7 +273,6 @@ export class PeriodService {
         byMethod: [...methods.entries()].map(([method, amount]) => ({ method, amount })),
         byItem: [...items.entries()]
           .sort(([, a], [, b]) => b.sales - a.sales)
-          .slice(0, 20)
           .map(([name, entry]) => ({ name, ...entry })),
         byCategory: byAmount(categories).map(([category, amount]) => ({ category, amount })),
         // Everyone who took orders, as before: cash alone doesn't put someone on the list.

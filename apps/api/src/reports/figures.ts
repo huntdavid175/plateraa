@@ -64,11 +64,25 @@ export interface DayFigures {
   /** Dine-in, pickup and delivery, in that order. */
   byType: { type: OrderType; orders: number; sales: number }[];
   byMethod: { method: PaymentMethod; amount: number }[];
-  /** Every item sold, best sellers first. */
-  byItem: { name: string; quantity: number; sales: number }[];
+  /**
+   * Every item sold, best sellers first. Each line keeps the item's cost price from when it was
+   * sold, so the margin is on what it cost then. Lines sold before a cost was set have none:
+   * `costedQuantity` of `quantity` had one, `costedSales` is what those were priced at (the
+   * item's own price, without extras, which have no cost) and `cost` what they cost to make.
+   */
+  byItem: ItemFigures[];
   byCategory: { category: ExpenseCategory; amount: number }[];
   /** Orders each person took, and the cash they took on the day's orders. */
   staff: { staffId: string; orders: number; sales: number; cash: number }[];
+}
+
+export interface ItemFigures {
+  name: string;
+  quantity: number;
+  sales: number;
+  costedQuantity: number;
+  costedSales: number;
+  cost: number;
 }
 
 export function emptyDay(): DayFigures {
@@ -240,6 +254,9 @@ export async function workOutDays(
       name: orderItems.name,
       quantity: sql<number>`sum(${orderItems.quantity})::int`,
       sales: sql<string>`sum(${orderItems.lineTotal})`,
+      costedQuantity: sql<number>`coalesce(sum(${orderItems.quantity}) filter (where ${orderItems.costPrice} is not null), 0)::int`,
+      costedSales: sql<string>`coalesce(sum(${orderItems.unitPrice} * ${orderItems.quantity}) filter (where ${orderItems.costPrice} is not null), 0)`,
+      cost: sql<string>`coalesce(sum(${orderItems.costPrice} * ${orderItems.quantity}), 0)`,
     })
     .from(orderItems)
     .innerJoin(orders, eq(orders.id, orderItems.orderId))
@@ -331,7 +348,14 @@ export async function workOutDays(
     day(row.date).byCategory.push({ category: row.category, amount: n(row.amount) });
   }
   for (const row of byItem) {
-    day(row.date).byItem.push({ name: row.name, quantity: row.quantity, sales: n(row.sales) });
+    day(row.date).byItem.push({
+      name: row.name,
+      quantity: row.quantity,
+      sales: n(row.sales),
+      costedQuantity: row.costedQuantity,
+      costedSales: n(row.costedSales),
+      cost: n(row.cost),
+    });
   }
 
   const staffOf = (date: string, staffId: string) => {
