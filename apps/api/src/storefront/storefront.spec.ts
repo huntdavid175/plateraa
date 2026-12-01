@@ -261,9 +261,8 @@ describe.skipIf(!hasDatabase())('the online store (against Neon, pretend Moolre)
 
   it('says what people order most here, once there are orders to go by', async () => {
     const store = await request(server()).get(`/api/public/stores/${slug}`).expect(200);
-    // Every order placed by the tests above has jollof in it, so it leads.
-    expect(store.body.popular[0]).toBe(menu.jollof);
-    expect(store.body.popular).toContain(menu.sobolo);
+    // The order placed above had one jollof and one sobolo: a tie, so either may lead.
+    expect(store.body.popular.slice(0, 2).sort()).toEqual([menu.jollof, menu.sobolo].sort());
     expect(store.body.popular.length).toBeLessThanOrEqual(8);
   });
 

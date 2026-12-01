@@ -177,6 +177,7 @@ export async function priceLines(
         modifierId: modifier.id,
         name: modifier.name,
         unitPriceDelta: m.unitPriceDelta,
+        unitCost: modifier.costPrice,
         quantity: m.quantity,
       };
     });

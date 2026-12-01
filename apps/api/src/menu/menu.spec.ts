@@ -13,6 +13,7 @@ import { ulid } from 'ulid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASE, type DatabaseHandle } from '../database/database.module';
 import { removeVendors, setUpVendor, type Vendor } from '../test/fixtures';
+import { syncClient } from '../test/sync-client';
 import { createTestApp, hasDatabase, testEnv } from '../test/test-app';
 
 /** Menu setup from the dashboard: items with sizes, extras and platform prices. */
@@ -53,7 +54,7 @@ describe.skipIf(!hasDatabase())('menu setup (against Neon)', () => {
         required: false,
         maxSelect: 2,
         options: [
-          { id: ids.chicken, name: 'Chicken', priceDelta: 1500 },
+          { id: ids.chicken, name: 'Chicken', priceDelta: 1500, costPrice: 600 },
           { id: ids.egg, name: 'Egg', priceDelta: 500 },
         ],
       },
@@ -105,8 +106,8 @@ describe.skipIf(!hasDatabase())('menu setup (against Neon)', () => {
             required: false,
             maxSelect: 2,
             options: [
-              { id: ids.chicken, name: 'Chicken', priceDelta: 1500 },
-              { id: ids.egg, name: 'Egg', priceDelta: 500 },
+              { id: ids.chicken, name: 'Chicken', priceDelta: 1500, costPrice: 600 },
+              { id: ids.egg, name: 'Egg', priceDelta: 500, costPrice: null },
             ],
             sharedWith: [],
           }),
@@ -127,6 +128,70 @@ describe.skipIf(!hasDatabase())('menu setup (against Neon)', () => {
         source: 'BOLT_FOOD',
         price: 5000,
       }),
+    ]);
+  });
+
+  it("keeps an extra's cost on what's sold, for the margin, and never sends it to the tablet", async () => {
+    const sync = syncClient(server(), vendor);
+    const { date: today } = (await asOwner(request(server()).get('/api/reports/day')).expect(200))
+      .body as { date: string };
+    const orderId = ulid();
+    const shiftId = ulid();
+    // Two regular jollofs, each with chicken (GH₵15, costs GH₵6) and egg (GH₵5, no cost).
+    const results = await sync.push(
+      sync.command('shift.open', { shiftId, float: 0 }),
+      sync.command('order.create', {
+        orderId,
+        displayNumber: '001',
+        businessDate: today,
+        source: 'POS',
+        type: 'DINE_IN',
+        lines: [
+          {
+            lineId: ulid(),
+            itemId: ids.jollof,
+            variantId: ids.regular,
+            quantity: 2,
+            unitPrice: 4500,
+            modifiers: [
+              { modifierId: ids.chicken, unitPriceDelta: 1500, quantity: 1 },
+              { modifierId: ids.egg, unitPriceDelta: 500, quantity: 1 },
+            ],
+          },
+        ],
+      }),
+      sync.command('payment.record_cash', { paymentId: ulid(), orderId, shiftId, amount: 13000 }),
+    );
+    expect(results.map((result) => result.status)).toEqual(['APPLIED', 'APPLIED', 'APPLIED']);
+
+    // The egg has no cost, so it's left out of both sides: (45 + 15) × 2 sold for, (20 + 6) × 2 cost.
+    const report = await asOwner(
+      request(server()).get(`/api/reports/period?from=${today}&to=${today}`),
+    ).expect(200);
+    expect(report.body.byItem).toEqual([
+      {
+        name: 'Jollof rice',
+        quantity: 2,
+        sales: 13000,
+        costedQuantity: 2,
+        costedSales: 12000,
+        cost: 5200,
+      },
+    ]);
+
+    const pull = await request(server())
+      .get('/api/sync/pull')
+      .set('x-device-token', vendor.deviceToken)
+      .expect(200);
+    const chicken = pull.body.changes.modifiers.find((m: { id: string }) => m.id === ids.chicken);
+    expect(chicken).toBeDefined();
+    expect(chicken).not.toHaveProperty('costPrice');
+    const [sold] = pull.body.changes.orderItems.filter(
+      (l: { orderId: string }) => l.orderId === orderId,
+    );
+    expect(sold.modifiers).toEqual([
+      { modifierId: ids.chicken, name: 'Chicken', unitPriceDelta: 1500, quantity: 1 },
+      { modifierId: ids.egg, name: 'Egg', unitPriceDelta: 500, quantity: 1 },
     ]);
   });
 

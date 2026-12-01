@@ -93,6 +93,8 @@ class SaveItemDto extends createZodDto(
                 id: z.ulid(),
                 name: z.string().trim().min(1).max(60),
                 priceDelta: z.number().int().min(-100_000_000).max(100_000_000),
+                /** What the extra costs to make; saved only for people who may see margins. */
+                costPrice: optionalPrice,
               }),
             )
             .min(1)
@@ -155,7 +157,15 @@ class MenuDto extends createZodDto(
             name: z.string(),
             required: z.boolean(),
             maxSelect: z.number().int(),
-            options: z.array(z.object({ id: z.string(), name: z.string(), priceDelta: money })),
+            options: z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                priceDelta: money,
+                /** Null for people who may not see margins. */
+                costPrice: money.nullable(),
+              }),
+            ),
             /** Other items using the same extras group: changing it changes them too. */
             sharedWith: z.array(z.string()),
           }),
@@ -298,6 +308,7 @@ export class MenuService {
                       id: option.id,
                       name: option.name,
                       priceDelta: option.priceDelta,
+                      costPrice: seesCost ? option.costPrice : null,
                     })),
                   sharedWith: links
                     .filter((other) => other.groupId === group.id && other.itemId !== item.id)
@@ -401,7 +412,7 @@ export class MenuService {
 
       await this.saveVariants(tx, actor.tenantId, itemId, input, costPrice);
       await this.saveChannelPrices(tx, actor.tenantId, itemId, input);
-      await this.saveGroups(tx, actor.tenantId, itemId, input);
+      await this.saveGroups(tx, actor.tenantId, itemId, input, costPrice);
 
       await recordAudit(tx, {
         tenantId: actor.tenantId,
@@ -537,7 +548,16 @@ export class MenuService {
    * Extras groups and their options. A group can be shared by several items; editing it here
    * changes it for all of them. Groups taken off this item are unlinked, not deleted.
    */
-  private async saveGroups(tx: Tx, tenantId: string, itemId: string, input: SaveItemInput) {
+  private async saveGroups(
+    tx: Tx,
+    tenantId: string,
+    itemId: string,
+    input: SaveItemInput,
+    costPrice: (
+      given: number | null | undefined,
+      current: Pesewas | null | undefined,
+    ) => Pesewas | null,
+  ) {
     const links = await tx
       .select()
       .from(itemModifierGroups)
@@ -568,19 +588,21 @@ export class MenuService {
         .where(and(eq(modifiers.groupId, group.id), isNull(modifiers.deletedAt)));
       const optionIds = group.options.map((option) => option.id);
       const elsewhere = await tx
-        .select({ id: modifiers.id, groupId: modifiers.groupId })
+        .select({ id: modifiers.id, groupId: modifiers.groupId, costPrice: modifiers.costPrice })
         .from(modifiers)
         .where(inArray(modifiers.id, optionIds));
       if (elsewhere.some((row) => row.groupId !== group.id)) {
         throw new BadRequestException(`An option in "${group.name}" belongs to another group`);
       }
       for (const [optionPosition, option] of group.options.entries()) {
+        const known = elsewhere.find((row) => row.id === option.id);
         const optionValues = {
           name: option.name,
           priceDelta: pesewas(option.priceDelta),
+          costPrice: costPrice(option.costPrice, known?.costPrice),
           position: optionPosition,
         };
-        if (elsewhere.some((row) => row.id === option.id)) {
+        if (known) {
           // Includes an option removed earlier: sending it back brings it back.
           await tx
             .update(modifiers)

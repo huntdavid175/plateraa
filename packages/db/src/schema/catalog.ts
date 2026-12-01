@@ -88,6 +88,8 @@ export const modifiers = pgTable(
       .references(() => modifierGroups.id),
     name: text().notNull(),
     priceDelta: money().notNull(),
+    /** What the extra costs to make. Never synced to the tablets, like the items' cost prices. */
+    costPrice: money(),
     position: integer().notNull().default(0),
     active: boolean().notNull().default(true),
     ...timestamps(),

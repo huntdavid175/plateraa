@@ -651,10 +651,10 @@ function MarginBadge({ margin }: { margin: number }) {
 
 /**
  * What each dish kept the owner over these days (30 Nov, user request: cost per dish, so owners
- * see their margin). Each order line keeps the dish's cost from when it was sold, so a cost
- * changed today doesn't rewrite last week. The margin is on the dish's own price, as the Menu
- * page shows it: extras have no cost, so they're left out. The dishes that kept the most come
- * first; dishes sold with no cost are named underneath, with the way to add one.
+ * see their margin). Each order line keeps the dish's cost from when it was sold, and each
+ * extra's, so a cost changed today doesn't rewrite last week. Extras count where they had a cost
+ * (1 Dec, user request); one without a cost is left out of both the price and the cost, so it
+ * doesn't flatter the margin. The dishes that kept the most come first; dishes sold with no cost are named underneath, with the way to add one.
  */
 function DishMargins({
   items,
@@ -768,7 +768,7 @@ function DishMargins({
       </ol>
 
       <p className="border-t pt-3 text-xs text-muted-foreground">
-        On each dish’s own price, at what it cost when sold. Extras aren’t counted.
+        At what each dish and extra cost when it was sold. Extras with no cost are left out.
         {uncosted.length > 0 && (
           <>
             {' '}

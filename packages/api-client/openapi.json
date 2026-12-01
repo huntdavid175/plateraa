@@ -8290,12 +8290,19 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "costPrice": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "nullable": true
                             }
                           },
                           "required": [
                             "id",
                             "name",
-                            "priceDelta"
+                            "priceDelta",
+                            "costPrice"
                           ],
                           "additionalProperties": false
                         }
@@ -8486,6 +8493,12 @@
                         "type": "integer",
                         "minimum": -100000000,
                         "maximum": 100000000
+                      },
+                      "costPrice": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000000,
+                        "nullable": true
                       }
                     },
                     "required": [
@@ -8712,6 +8725,12 @@
                                         "type": "integer",
                                         "minimum": -100000000,
                                         "maximum": 100000000
+                                      },
+                                      "costPrice": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100000000,
+                                        "nullable": true
                                       }
                                     },
                                     "required": [

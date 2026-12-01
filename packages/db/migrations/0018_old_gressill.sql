@@ -1,0 +1,1 @@
+ALTER TABLE "modifiers" ADD COLUMN "cost_price" bigint;

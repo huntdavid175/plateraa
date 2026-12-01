@@ -50,7 +50,7 @@ NestJS 11 (not 12: nestjs-zod 5.5 needs `@nestjs/common` ^11), CommonJS, built w
   - `POST /api/menu/starter` saves onboarding's starter menu in one transaction, only when the menu is empty.
   - **Removals are soft deletes,** so they sync to the tablets. Platform prices (`item_channel_prices`) sync as well (migration 0008), so they're updated or soft-deleted, never replaced.
   - **Price changes:** every one ends the old `price_history` row and starts a new one (`newPrice`), so the offline price check in `sync/handlers/orders.ts` still matches.
-  - **Cost prices** are returned and saved only with `reports.revenue.view`.
+  - **Cost prices** (items, sizes and, since 1 Dec, extras) are returned and saved only with `reports.revenue.view`. An order line keeps them as sold: `order_items.cost_price`, and `unitCost` on each extra in `modifiers`. The sync pull drops both (`withoutExtraCosts` in `sync.service.ts`), and the dashboard's and the store's order views name the fields they send, so neither leaves the server.
   - `zones.ts`: delivery zones (`catalog.manage`). `GET /api/delivery-zones`, `PUT /api/delivery-zones/:zoneId` (create or change; the dashboard makes the id; names are unique, ignoring case) and `DELETE` (a soft delete, so it syncs). All audited.
 - `expenses/`: money out and key ingredients.
   - `GET/POST /api/expenses` and `DELETE /api/expenses/:id` (`expenses.manage`). A purchase adds to an ingredient's stock with a PURCHASE movement, and removing it takes that back off. Drawer payouts can't be removed.

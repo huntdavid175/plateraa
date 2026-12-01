@@ -2262,6 +2262,7 @@ export interface components {
                         id: string;
                         name: string;
                         priceDelta: number;
+                        costPrice: number | null;
                     }[];
                     sharedWith: string[];
                 }[];
@@ -2300,6 +2301,7 @@ export interface components {
                     id: string;
                     name: string;
                     priceDelta: number;
+                    costPrice?: number | null;
                 }[];
             }[];
             /** @default {} */
@@ -2350,6 +2352,7 @@ export interface components {
                                 id: string;
                                 name: string;
                                 priceDelta: number;
+                                costPrice?: number | null;
                             }[];
                         }[];
                         /** @default {} */

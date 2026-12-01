@@ -66,9 +66,10 @@ export interface DayFigures {
   byMethod: { method: PaymentMethod; amount: number }[];
   /**
    * Every item sold, best sellers first. Each line keeps the item's cost price from when it was
-   * sold, so the margin is on what it cost then. Lines sold before a cost was set have none:
-   * `costedQuantity` of `quantity` had one, `costedSales` is what those were priced at (the
-   * item's own price, without extras, which have no cost) and `cost` what they cost to make.
+   * sold, and each extra's, so the margin is on what they cost then. Lines sold before the item
+   * had a cost have none: `costedQuantity` of `quantity` had one, `costedSales` is what those
+   * were priced at and `cost` what they cost to make. Extras count on both sides where they had
+   * a cost; an extra without one is left out of both, so it doesn't flatter the margin.
    */
   byItem: ItemFigures[];
   byCategory: { category: ExpenseCategory; amount: number }[];
@@ -107,6 +108,13 @@ export function emptyDay(): DayFigures {
     staff: [],
   };
 }
+
+/**
+ * For one order line, the extras that had a cost when sold, added up per portion: their price
+ * (`unitPriceDelta`) or their cost (`unitCost`), each times how many of it went on.
+ */
+const costedExtras = (field: 'unitPriceDelta' | 'unitCost') =>
+  sql`(select coalesce(sum((m->>${field})::bigint * (m->>'quantity')::int), 0) from jsonb_array_elements(${orderItems.modifiers}) m where m->>'unitCost' is not null)`;
 
 /** A Postgres sum (bigint, which arrives as a string) as a number. */
 const n = (value: string | number | null | undefined) => Number(value ?? 0);
@@ -255,8 +263,8 @@ export async function workOutDays(
       quantity: sql<number>`sum(${orderItems.quantity})::int`,
       sales: sql<string>`sum(${orderItems.lineTotal})`,
       costedQuantity: sql<number>`coalesce(sum(${orderItems.quantity}) filter (where ${orderItems.costPrice} is not null), 0)::int`,
-      costedSales: sql<string>`coalesce(sum(${orderItems.unitPrice} * ${orderItems.quantity}) filter (where ${orderItems.costPrice} is not null), 0)`,
-      cost: sql<string>`coalesce(sum(${orderItems.costPrice} * ${orderItems.quantity}), 0)`,
+      costedSales: sql<string>`coalesce(sum((${orderItems.unitPrice} + ${costedExtras('unitPriceDelta')}) * ${orderItems.quantity}) filter (where ${orderItems.costPrice} is not null), 0)`,
+      cost: sql<string>`coalesce(sum((${orderItems.costPrice} + ${costedExtras('unitCost')}) * ${orderItems.quantity}), 0)`,
     })
     .from(orderItems)
     .innerJoin(orders, eq(orders.id, orderItems.orderId))

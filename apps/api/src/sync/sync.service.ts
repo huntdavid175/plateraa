@@ -96,6 +96,17 @@ const nothingChanged = () =>
     never[]
   >;
 
+/**
+ * Order lines as the tablet gets them: each extra without the cost it had when sold, which only
+ * the dashboard's reports use. Several people share one tablet.
+ */
+function withoutExtraCosts<T extends { modifiers: { unitCost?: unknown }[] }>(rows: T[]): T[] {
+  return rows.map((row) => ({
+    ...row,
+    modifiers: row.modifiers.map(({ unitCost: _cost, ...extra }) => extra),
+  }));
+}
+
 /** Drizzle wraps driver errors; the Postgres error (with its code) is the cause. */
 function postgresError(error: unknown): { code?: string; constraint?: string } {
   const candidate = error instanceof Error && error.cause ? error.cause : error;
@@ -293,6 +304,7 @@ export class SyncService {
         const { costPrice: _itemCost, ...itemColumns } = getTableColumns(items);
         const { costPrice: _variantCost, ...variantColumns } = getTableColumns(itemVariants);
         const { costPrice: _lineCost, ...orderItemColumns } = getTableColumns(orderItems);
+        const { costPrice: _extraCost, ...modifierColumns } = getTableColumns(modifiers);
         // The customer's key to an online order's status page stays with the customer, and the
         // store visit it came from is for the dashboard's reports only.
         const {
@@ -350,7 +362,10 @@ export class SyncService {
               .select()
               .from(modifierGroups)
               .where(changedSince(modifierGroups, cursor)),
-            modifiers: await tx.select().from(modifiers).where(changedSince(modifiers, cursor)),
+            modifiers: await tx
+              .select(modifierColumns)
+              .from(modifiers)
+              .where(changedSince(modifiers, cursor)),
             itemModifierGroups: await tx
               .select()
               .from(itemModifierGroups)
@@ -369,15 +384,17 @@ export class SyncService {
               .select(orderColumns)
               .from(orders)
               .where(and(changedSince(orders, cursor), orderScope)),
-            orderItems: await tx
-              .select(orderItemColumns)
-              .from(orderItems)
-              .where(
-                and(
-                  changedSince(orderItems, cursor),
-                  firstSync ? inArray(orderItems.orderId, scopedOrderIds) : undefined,
+            orderItems: withoutExtraCosts(
+              await tx
+                .select(orderItemColumns)
+                .from(orderItems)
+                .where(
+                  and(
+                    changedSince(orderItems, cursor),
+                    firstSync ? inArray(orderItems.orderId, scopedOrderIds) : undefined,
+                  ),
                 ),
-              ),
+            ),
             payments: await tx
               .select()
               .from(payments)

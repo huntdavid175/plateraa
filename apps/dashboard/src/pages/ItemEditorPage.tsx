@@ -50,6 +50,8 @@ interface OptionForm {
   id: string;
   name: string;
   price: string;
+  /** What the extra costs to make; only for people who see sales totals. */
+  cost: string;
 }
 
 interface GroupForm {
@@ -108,6 +110,7 @@ function formOf(item: MenuItem | undefined, categoryId: string): ItemForm {
         id: option.id,
         name: option.name,
         price: money(option.priceDelta),
+        cost: money(option.costPrice),
       })),
       sharedWith: group.sharedWith,
     })),
@@ -178,7 +181,14 @@ function toInput(
       if (!option.name.trim()) return { problem: `Every option in ${label} needs a name.` };
       const delta = option.price.trim() === '' ? 0 : parseAmount(option.price);
       if (delta === null) return { problem: `Check the price of ${option.name.trim()}.` };
-      options.push({ id: option.id, name: option.name.trim(), priceDelta: delta });
+      const optionCost = optionalAmount(option.cost);
+      if (optionCost === 'bad') return { problem: `Check the cost of ${option.name.trim()}.` };
+      options.push({
+        id: option.id,
+        name: option.name.trim(),
+        priceDelta: delta,
+        ...(seesMoney ? { costPrice: optionCost } : {}),
+      });
     }
     groups.push({
       id: group.id,
@@ -601,7 +611,7 @@ function Editor({ menu, item }: { menu: Menu; item: MenuItem | undefined }) {
                 <AddButton
                   onClick={() =>
                     updateGroup(groupIndex, {
-                      options: [...group.options, { id: ulid(), name: '', price: '' }],
+                      options: [...group.options, { id: ulid(), name: '', price: '', cost: '' }],
                     })
                   }
                 >
@@ -620,7 +630,7 @@ function Editor({ menu, item }: { menu: Menu; item: MenuItem | undefined }) {
                     name: '',
                     required: false,
                     maxSelect: '1',
-                    options: [{ id: ulid(), name: '', price: '' }],
+                    options: [{ id: ulid(), name: '', price: '', cost: '' }],
                     sharedWith: [],
                   },
                 ],
@@ -671,6 +681,36 @@ function Editor({ menu, item }: { menu: Menu; item: MenuItem | undefined }) {
                   </div>
                 );
               })
+            )}
+            {form.groups.some((group) => group.options.some((option) => option.name.trim())) && (
+              <div className="flex flex-col gap-3 border-t pt-4">
+                <p className="text-sm text-muted-foreground">
+                  Extras: what each costs you. Leave one blank and it’s left out of the margin.
+                </p>
+                {form.groups.flatMap((group, groupIndex) =>
+                  group.options.flatMap((option, index) => {
+                    if (!option.name.trim()) return [];
+                    const optionPrice = parseAmount(option.price);
+                    const optionMargin =
+                      optionPrice === null ? null : marginOf(optionPrice, parseAmount(option.cost));
+                    return [
+                      <div key={option.id} className="flex items-end gap-3">
+                        <MoneyField
+                          label={`${option.name.trim()}: what it costs`}
+                          className="flex-1"
+                          value={option.cost}
+                          onChange={(value) => updateOption(groupIndex, index, { cost: value })}
+                        />
+                        {optionMargin !== null && (
+                          <span className="flex min-h-(--control-height-md) items-center">
+                            <MarginBadge margin={optionMargin} />
+                          </span>
+                        )}
+                      </div>,
+                    ];
+                  }),
+                )}
+              </div>
             )}
           </div>
         </Panel>

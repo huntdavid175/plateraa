@@ -97,6 +97,11 @@ export interface OrderItemModifier {
   modifierId: string;
   name: string;
   unitPriceDelta: Pesewas;
+  /**
+   * The extra's cost price when it was sold, for the margin in reports. Missing on lines sold
+   * before extras had costs, and null when the extra had none. Never sent to the tablets.
+   */
+  unitCost?: Pesewas | null;
   quantity: number;
 }
 

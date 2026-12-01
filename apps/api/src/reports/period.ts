@@ -80,8 +80,8 @@ class PeriodDto extends createZodDto(
     byMethod: z.array(z.object({ method: z.enum(PAYMENT_METHODS), amount: money })),
     /**
      * Every item sold, best sellers first. The cost is each line's cost price when it was sold:
-     * `costedQuantity` of them had one, priced at `costedSales` (the item's own price, without
-     * extras) and costing `cost` to make. Margin is `costedSales − cost` over `costedSales`.
+     * `costedQuantity` of them had one, priced at `costedSales` and costing `cost` to make, extras
+     * included where they had a cost too. Margin is `costedSales − cost` over `costedSales`.
      */
     byItem: z.array(
       z.object({
