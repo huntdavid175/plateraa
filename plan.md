@@ -310,6 +310,7 @@ _11 Sep: the server side is built from Moolre's docs (docs.moolre.com; their `/a
     - _**Entries:** the last 7 days, this month or last month, with a total. Each is paid by the owner's cash, MoMo, bank or other. Cash from a drawer is a payout, recorded from Today._
     - _**Purchases:** "It's a stock purchase" adds the quantity to an ingredient, with a PURCHASE stock movement._
     - _**Removing:** puts a purchase's stock back. Drawer payouts can't be removed, because the drawer counts on them._
+    - _**Reminder** (1 Dec, user request): Home tells whoever records expenses when the business sold today or yesterday but nothing was spent on either day ("No expenses recorded since Fri 27 Nov"), with Add expense (opens the form on the Expenses page, `?add=1`) and Not today (hidden on that browser until tomorrow). Home's profit says "No expenses recorded yet" on a day with orders and no money out, and Reports' profit and loss says when the days it shows have no expenses, so everything that came in reads as profit._
     - _**Retries:** the dashboard sends the id, so a retry records it once._
 - [x] Stock items: low-stock thresholds, raw-item counts
   - _12 Sep: the dashboard's Stock page, for key ingredients (`/api/stock`)._

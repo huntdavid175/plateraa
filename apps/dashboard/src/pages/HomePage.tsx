@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Clock, ReceiptText } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Alert } from '@/components/arc/alert/alert';
 import { BarChart } from '@/components/arc/bar-chart/bar-chart';
 import { Button } from '@/components/arc/button/button';
@@ -12,7 +12,7 @@ import { Change } from '@/components/app/change';
 import { DayPicker } from '@/components/app/day-picker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { shiftDays } from '../lib/expenses';
+import { fetchExpenses, shiftDays } from '../lib/expenses';
 import { fetchDrawers, type Drawer } from '../lib/manager';
 import { cedis, clock, hourLabel, hourRange, longDate, shortDate, todayHere } from '../lib/money';
 import {
@@ -104,6 +104,9 @@ export function HomePage() {
     >
       <div className="flex flex-col gap-4">
         <NeedsYou tablets={tablets.data} owed={owed.data} />
+        {isToday && me.capabilities.includes('expenses.manage') && (
+          <LogExpenses today={day.data?.date ?? here} soldToday={(recent.data?.length ?? 0) > 0} />
+        )}
         {!seesMoney && (
           <Alert tone="info" title="Sales totals are hidden for you">
             The owner decides who sees them, on the Staff page.
@@ -311,7 +314,11 @@ function MoneyTiles({
       >
         <Cedis amount={day.profit} />
         <span className="text-xs text-muted-foreground">
-          {day.commissionEstimate > 0 ? 'After expenses and commission' : 'After expenses'}
+          {day.moneyOut === 0 && day.orders > 0
+            ? 'No expenses recorded yet'
+            : day.commissionEstimate > 0
+              ? 'After expenses and commission'
+              : 'After expenses'}
         </span>
       </Tile>
 
@@ -546,6 +553,80 @@ function NeedsYou({
         </Alert>
       ))}
     </div>
+  );
+}
+
+/** Where "Not today" on the expenses reminder is kept, per business, until the day ends. */
+const quietKey = (tenantId: string | null) => `brixx.expenses-quiet.${tenantId ?? ''}`;
+
+function quietOn(tenantId: string | null): string | null {
+  try {
+    return localStorage.getItem(quietKey(tenantId));
+  } catch {
+    return null; // storage blocked: the reminder simply shows
+  }
+}
+
+/**
+ * The reminder to record money out (user request, 1 Dec). Profit is only as true as the expenses
+ * behind it, and a vendor buys at the market most days, so it shows to whoever records expenses
+ * when the business sold today or yesterday but nothing was spent on either day. The week it
+ * looks at is the Expenses page's own, so the two share what they load. "Not today" hides it
+ * on this browser until tomorrow.
+ */
+function LogExpenses({ today, soldToday }: { today: string; soldToday: boolean }) {
+  const { tenantId } = useSession();
+  const navigate = useNavigate();
+  const yesterday = shiftDays(today, -1);
+  const week = { from: shiftDays(today, -6), to: today };
+  const [quiet, setQuiet] = useState(() => quietOn(tenantId) === today);
+  const expenses = useQuery({
+    queryKey: ['expenses', tenantId, week],
+    queryFn: () => fetchExpenses(week),
+    enabled: !quiet,
+  });
+  const recent = expenses.data?.some((expense) => expense.spentOn >= yesterday) ?? true;
+  // Yesterday's orders only matter when today has none yet: early in the morning, or a quiet day.
+  const soldYesterday = useQuery({
+    queryKey: ['orders', tenantId, { date: yesterday, limit: 1 }],
+    queryFn: () => fetchOrders({ date: yesterday, limit: 1 }),
+    enabled: !quiet && !soldToday && !recent,
+  });
+  const sold = soldToday || (soldYesterday.data?.length ?? 0) > 0;
+  if (quiet || recent || !sold) return null;
+
+  // The list comes newest first.
+  const last = expenses.data?.[0]?.spentOn;
+  const hush = () => {
+    try {
+      localStorage.setItem(quietKey(tenantId), today);
+    } catch {
+      // storage blocked: hidden until the page loads again
+    }
+    setQuiet(true);
+  };
+  return (
+    <Alert
+      tone="warning"
+      title={
+        last ? `No expenses recorded since ${shortDate(last)}` : 'No expenses recorded this week'
+      }
+      className="lg:w-[calc(50%-0.5rem)]"
+    >
+      <span className="flex flex-col items-start gap-3">
+        <span>
+          Add what you spent, like the market, gas, transport and wages, so your profit is right.
+        </span>
+        <span className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => navigate('/expenses?add=1')}>
+            Add expense
+          </Button>
+          <Button variant="ghost" size="sm" onClick={hush}>
+            Not today
+          </Button>
+        </span>
+      </span>
+    </Alert>
   );
 }
 

@@ -101,7 +101,13 @@ export function ExpensesPage() {
     queryKey: ['expenses', tenantId, dates],
     queryFn: () => fetchExpenses(dates),
   });
-  const [adding, setAdding] = useState(false);
+  // `?add=1` (the reminder on Home) opens the form straight away; closing it clears the address.
+  const [addPressed, setAddPressed] = useState(false);
+  const adding = addPressed || params.get('add') === '1';
+  const setAdding = (open: boolean) => {
+    setAddPressed(open);
+    if (!open && params.has('add')) change({ add: null });
+  };
   const shown = (list.data ?? []).filter(
     (row) =>
       (!category || row.category === category) &&

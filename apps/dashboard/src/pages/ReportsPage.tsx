@@ -218,7 +218,9 @@ function Report({
       <FigureTile
         title="Profit"
         amount={totals.profit}
-        note="After expenses"
+        note={
+          totals.moneyOut === 0 && totals.moneyIn > 0 ? 'No expenses recorded' : 'After expenses'
+        }
         trend={days > 1 ? trends.left : null}
         change={before && { before: before.totals.profit, words: before.words }}
         tone={totals.profit < 0 ? 'danger' : 'success'}
@@ -513,6 +515,18 @@ function ProfitAndLoss({
               ? `Profit, ${percentOf(totals.profit, earned)}% of what came in`
               : 'Nothing came in on these days'}
         </span>
+        {earned > 0 && totals.moneyOut === 0 && (
+          // The reminder to record money out (1 Dec): with none, all of it reads as profit.
+          <span className="text-xs text-text-secondary">
+            No expenses recorded for these days, so this counts everything that came in as profit.{' '}
+            <Link
+              to={links.expenses()}
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              Add expenses
+            </Link>
+          </span>
+        )}
       </div>
       {shown.length > 0 && (
         <div
