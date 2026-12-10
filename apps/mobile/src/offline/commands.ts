@@ -398,7 +398,10 @@ const HANDLERS: LocalHandlers = {
         "This order isn't paid yet. It goes to the kitchen once it's paid",
       );
     }
-    await writer.update('orders', order.id, { status: p.status });
+    await writer.update('orders', order.id, {
+      status: p.status,
+      ...(p.prepMinutes ? { prep_minutes: p.prepMinutes } : {}),
+    });
   },
 
   'order.hold': (ctx) => setHold(ctx, ctx.command.payload.orderId, true),

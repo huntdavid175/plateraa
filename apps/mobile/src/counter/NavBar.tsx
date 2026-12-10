@@ -46,10 +46,11 @@ export function NavBar({ tab, onTab }: { tab: CounterTab; onTab: (tab: CounterTa
   const [menuOpen, setMenuOpen] = useState(false);
   // The menu rises from above this bar, which sits above the tablet's navigation bar.
   const insets = useSafeAreaInsets();
-  // Online orders the store asks staff to accept before the kitchen starts.
+  // Orders from outside (the online store, Bolt Food, Chowdeck) waiting for someone to accept.
   const toAccept =
     useLocalQuery<{ count: number }>(
-      `SELECT count(*) AS count FROM orders WHERE source = 'STOREFRONT' AND status = 'NEW'`,
+      `SELECT count(*) AS count FROM orders
+        WHERE source IN ('STOREFRONT', 'BOLT_FOOD', 'CHOWDECK') AND status = 'NEW'`,
     )?.[0]?.count ?? 0;
   const refused = state?.needsAttention ?? 0;
   // The colour they were picked by on the lock screen, carried through to the till.

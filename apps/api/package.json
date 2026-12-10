@@ -10,6 +10,7 @@
     "test": "vitest run --passWithNoTests",
     "openapi": "tsc -p tsconfig.build.json && node dist/scripts/generate-openapi.js",
     "seed:test-menu": "tsc -p tsconfig.build.json && node dist/scripts/seed-test-menu.js",
+    "simulate:platform-order": "tsc -p tsconfig.build.json && node dist/scripts/simulate-platform-order.js",
     "settings:portion-counts": "tsc -p tsconfig.build.json && node dist/scripts/set-portion-counts.js",
     "settings:moolre-account": "tsc -p tsconfig.build.json && node dist/scripts/set-moolre-account.js",
     "photos:check": "tsc -p tsconfig.build.json && node dist/scripts/check-photos.js",

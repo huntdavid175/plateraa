@@ -23,7 +23,8 @@ const SHOWN_MS = 10_000;
 const MOST_SHOWN = 3;
 
 /**
- * Tells the counter what arrived by itself: a chime and a note for each new online order, and a
+ * Tells the counter what arrived by itself: a chime and a note for each new order from outside
+ * (with someone on the till, one waiting for Accept gets `IncomingOrder`'s card instead), and a
  * note as each payment link from this tablet is texted, paid (with the chime) or fails. It
  * watches on the lock screen too, since that's when an order is most easily missed.
  */
@@ -36,6 +37,8 @@ export function OrderAlerts() {
   const looking = useRef(Promise.resolve());
   const [shown, setShown] = useState<OrderAlert[]>([]);
   const watching = phase === 'locked' || phase === 'unlocked';
+  const unlocked = useRef(false);
+  unlocked.current = phase === 'unlocked';
   const deviceId = device?.deviceId ?? null;
 
   // Ready the chime as soon as the tablet is in use, not when the first order lands on it.
@@ -61,8 +64,11 @@ export function OrderAlerts() {
         heard.current = result.heard;
         if (!result.alerts.length) return;
         if (result.alerts.some((alert) => alert.chime)) chime();
-        setShown((current) => [...[...result.alerts].reverse(), ...current].slice(0, MOST_SHOWN));
-        for (const alert of result.alerts) {
+        // With someone on the till, a new order waiting for Accept has its own card instead.
+        const notes = result.alerts.filter((alert) => !(alert.awaitsAccept && unlocked.current));
+        if (!notes.length) return;
+        setShown((current) => [...[...notes].reverse(), ...current].slice(0, MOST_SHOWN));
+        for (const alert of notes) {
           setTimeout(
             () => setShown((current) => current.filter((one) => one.id !== alert.id)),
             SHOWN_MS,

@@ -1,10 +1,8 @@
 import type { OrderSource, OrderType, PaymentLinkStatus } from '@brixx/shared';
 import { cedis } from '../ui/theme';
-import { laneOf, type LaneOrder } from './lanes';
+import { canActOn } from './incoming';
+import type { LaneOrder } from './lanes';
 import { SOURCE_LABELS, TYPE_LABELS, phoneWords } from './words';
-
-/** Where orders come from without anyone at a counter typing them in. */
-const FROM_OUTSIDE: ReadonlySet<OrderSource> = new Set(['STOREFRONT', 'BOLT_FOOD', 'CHOWDECK']);
 
 export interface WatchedOrder extends LaneOrder {
   id: string;
@@ -32,6 +30,11 @@ export interface OrderAlert {
   detail: string;
   tone: 'order' | 'good' | 'problem';
   chime: boolean;
+  /**
+   * A new order waiting for Accept. While someone is on the till its card asks for that, so
+   * only the chime is needed; on the lock screen the note still shows.
+   */
+  awaitsAccept?: boolean;
 }
 
 /** What the tablet has already told staff about. */
@@ -42,8 +45,8 @@ export interface Heard {
 
 /**
  * Compares the tablet's orders and payment links with what was already heard, and says what's new:
- * - an order from outside (the online store; later Bolt Food and Chowdeck), once staff can act on
- *   it: one paid online only once it's paid, so an abandoned checkout never rings;
+ * - an order from outside (the online store, Bolt Food, Chowdeck), once staff can act on it
+ *   (`canActOn`): one paid online only once it's paid, so an abandoned checkout never rings;
  * - each change to a payment link sent from this tablet (texted, paid, failed, expired).
  *
  * The first look only takes note, so opening the app doesn't announce the day so far.
@@ -54,11 +57,7 @@ export function listen(
   links: readonly WatchedLink[],
   context: { deviceId: string; payBeforePrep: boolean },
 ): { heard: Heard; alerts: OrderAlert[] } {
-  const actionable = orders.filter((order) => {
-    if (!FROM_OUTSIDE.has(order.source)) return false;
-    const lane = laneOf(order, context.payBeforePrep);
-    return lane !== 'awaiting-payment' && lane !== 'done';
-  });
+  const actionable = orders.filter((order) => canActOn(order, context.payBeforePrep));
   const byId = new Map(orders.map((order) => [order.id, order]));
   const linkStatuses = new Map(links.map((link) => [link.id, link.status]));
   if (!heard) {
@@ -99,6 +98,7 @@ function arrived(order: WatchedOrder): OrderAlert {
     detail: `${TYPE_LABELS[order.type]} · ${cedis(order.total)}.${cash} ${next}`,
     tone: 'order',
     chime: true,
+    awaitsAccept: order.status === 'NEW',
   };
 }
 

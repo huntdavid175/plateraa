@@ -2,6 +2,7 @@ import {
   amountDue,
   businessDateOf,
   nextStatus,
+  sub,
   type DeliveryFeeCollector,
   type OrderSource,
   type OrderStatus,
@@ -10,6 +11,7 @@ import {
 } from '@brixx/shared';
 import type { SyncEngine } from '../offline/engine';
 import type { Sql } from '../offline/sql';
+import { isPlatform } from './incoming';
 import { nextDisplayNumber } from './numbers';
 import { payloadLines, priceTicket, type TicketLine } from './ticket';
 
@@ -195,11 +197,55 @@ export function markPaidOnPlatform(counter: Counter, input: { orderId: string; a
   );
 }
 
-/** One tap on the queue: the order moves to its next step. */
+/** An order from outside, as accepting it needs it. */
+export interface AcceptingOrder {
+  id: string;
+  status: OrderStatus;
+  type: OrderType;
+  source: OrderSource;
+  total: Pesewas;
+  delivery_fee: Pesewas;
+  delivery_fee_collected_by: DeliveryFeeCollector | null;
+  amount_paid: Pesewas;
+}
+
+/**
+ * Accepts a new order from outside, with the minutes the kitchen says it needs. Bolt Food and
+ * Chowdeck take the customer's money themselves and owe it to the vendor once the order is
+ * accepted, so it's recorded as paid on the platform here: with pay before prep, that payment
+ * sends it to the kitchen. One declined instead is never paid, so no refund is owed.
+ */
+export async function acceptOrder(
+  counter: Counter,
+  order: AcceptingOrder,
+  prepMinutes?: number,
+): Promise<void> {
+  await counter.engine.record(
+    'order.set_status',
+    { orderId: order.id, status: 'CONFIRMED', ...(prepMinutes ? { prepMinutes } : {}) },
+    counter.staffId,
+  );
+  if (!isPlatform(order.source)) return;
+  const owed = sub(
+    amountDue({
+      total: order.total,
+      deliveryFee: order.delivery_fee,
+      deliveryFeeCollectedBy: order.delivery_fee_collected_by,
+    }),
+    order.amount_paid,
+  );
+  if (owed > 0) await markPaidOnPlatform(counter, { orderId: order.id, amount: owed });
+}
+
+/** One tap on the queue: the order moves to its next step. A new one is accepted. */
 export async function advance(
   counter: Counter,
-  order: { id: string; status: OrderStatus; type: OrderType },
+  order: { id: string; status: OrderStatus; type: OrderType } & Partial<AcceptingOrder>,
 ): Promise<OrderStatus | null> {
+  if (order.status === 'NEW' && order.source) {
+    await acceptOrder(counter, order as AcceptingOrder);
+    return 'CONFIRMED';
+  }
   const next = nextStatus(order.status, order.type);
   if (!next || next === 'NEW') return null;
   await counter.engine.record(

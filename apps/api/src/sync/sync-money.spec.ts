@@ -197,6 +197,27 @@ describe.skipIf(!hasDatabase())('sync: money, drawer and stock (against Neon)', 
     expect(receivable).toMatchObject({ source: 'BOLT_FOOD', gross: 3000, commissionEstimate: 600 });
   });
 
+  it('accepts a new platform order with the prep time chosen, then starts it once paid', async () => {
+    const boltOrder = order([line(menu.sobolo, 1, 1000)], {
+      source: 'BOLT_FOOD',
+      type: 'PICKUP',
+      customer: { phone: '0244000112' },
+    });
+    await sync.pushOne(boltOrder);
+    const orderId = boltOrder.payload.orderId;
+    // As one arrives from the platform: new, waiting for the tablet to accept it.
+    await inTenant((tx) => tx.update(orders).set({ status: 'NEW' }).where(eq(orders.id, orderId)));
+
+    const [accepted, paid] = await sync.push(
+      sync.command('order.set_status', { orderId, status: 'CONFIRMED', prepMinutes: 25 }),
+      sync.command('payment.record_platform', { paymentId: ulid(), orderId, amount: 1000 }),
+    );
+    expect(accepted).toMatchObject({ status: 'APPLIED', result: { status: 'CONFIRMED' } });
+    expect(paid).toMatchObject({ status: 'APPLIED', result: { status: 'PREPARING' } });
+    const [saved] = await inTenant((tx) => tx.select().from(orders).where(eq(orders.id, orderId)));
+    expect(saved).toMatchObject({ status: 'PREPARING', prepMinutes: 25, amountPaid: 1000 });
+  });
+
   it('lets the kitchen start unpaid orders when pay-first is switched off', async () => {
     await inTenant((tx) => tx.update(tenantSettings).set({ requirePaymentBeforePrep: false }));
     const unpaid = order([line(menu.sobolo, 1, 1000)]);

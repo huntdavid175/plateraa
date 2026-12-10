@@ -43,6 +43,8 @@ export interface QueueOrder extends LaneOrder {
   delivery_address: string | null;
   external_reference: string | null;
   note: string | null;
+  /** The minutes chosen when it was accepted, for an order from outside; null otherwise. */
+  prep_minutes: number | null;
   cancel_reason: string | null;
   created_at_device: string;
   /** When the latest payment on it was taken. */
@@ -51,7 +53,10 @@ export interface QueueOrder extends LaneOrder {
   /** 1 while the tablet shows changes the server hasn't confirmed. */
   provisional: number;
   lines: QueueLine[];
-  /** The longest prep time among its items (10 minutes when none is set). */
+  /**
+   * The prep time chosen when it was accepted, else the longest among its items (at least 10
+   * minutes).
+   */
   prepMinutes: number;
   /** The latest payment link texted for it, if any. */
   link: QueueLink | null;
@@ -65,7 +70,8 @@ export async function loadQueue(db: Sql, businessDate: string): Promise<QueueOrd
     `SELECT o.id, o.display_number, o.source, o.type, o.status, o.on_hold, o.total, o.subtotal,
             o.discount, o.delivery_fee, o.delivery_fee_collected_by, o.amount_paid,
             o.pay_on_collection,
-            o.business_date, o.delivery_address, o.external_reference, o.note, o.cancel_reason,
+            o.business_date, o.delivery_address, o.external_reference, o.note, o.prep_minutes,
+            o.cancel_reason,
             o.created_at_device, c.phone AS customer_phone, c.name AS customer_name,
             (SELECT max(p.created_at_device) FROM payments p
               WHERE p.order_id = o.id AND p.status = 'CONFIRMED') AS paid_at,
@@ -103,10 +109,12 @@ export async function loadQueue(db: Sql, businessDate: string): Promise<QueueOrd
     return {
       ...order,
       lines: orderLines.map(({ order_id: _orderId, prep_minutes: _prep, ...line }) => line),
-      prepMinutes: Math.max(
-        DEFAULT_PREP_MINUTES,
-        ...orderLines.map((line) => line.prep_minutes ?? DEFAULT_PREP_MINUTES),
-      ),
+      prepMinutes:
+        order.prep_minutes ??
+        Math.max(
+          DEFAULT_PREP_MINUTES,
+          ...orderLines.map((line) => line.prep_minutes ?? DEFAULT_PREP_MINUTES),
+        ),
       link: linkOf.get(order.id) ?? null,
     };
   });

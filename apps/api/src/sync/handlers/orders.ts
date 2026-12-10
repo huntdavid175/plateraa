@@ -380,7 +380,10 @@ export const orderSetStatus: CommandHandler<'order.set_status'> = async (ctx) =>
       "This order isn't paid yet. It goes to the kitchen once it's paid",
     );
   }
-  await ctx.tx.update(orders).set({ status: p.status }).where(eq(orders.id, order.id));
+  await ctx.tx
+    .update(orders)
+    .set({ status: p.status, ...(p.prepMinutes ? { prepMinutes: p.prepMinutes } : {}) })
+    .where(eq(orders.id, order.id));
   await recordOrderEvent(ctx, order.id, order.status, p.status);
   return { orderId: order.id, status: p.status };
 };

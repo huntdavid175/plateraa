@@ -61,6 +61,11 @@ export const orders = pgTable(
       .default(sql`0`),
     deliveryFeeCollectedBy: deliveryFeeCollector(),
     note: text(),
+    /**
+     * Minutes the kitchen said it needs, chosen when an order from outside (Bolt Food, Chowdeck,
+     * the online store) is accepted. Null: the longest prep time among its items.
+     */
+    prepMinutes: integer(),
     /** Discount as entered (percent in bps, or a fixed amount); the result is `discount`. */
     discountBps: integer(),
     discountAmountInput: money(),

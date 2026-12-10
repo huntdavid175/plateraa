@@ -1553,6 +1553,7 @@ export interface components {
                     orderId: string;
                     /** @enum {string} */
                     status: "CONFIRMED" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "COMPLETED";
+                    prepMinutes?: number;
                 };
             } | {
                 /** Format: ulid */

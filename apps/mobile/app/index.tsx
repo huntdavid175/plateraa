@@ -16,6 +16,8 @@ import { asksForDrawer } from '../src/counter/drawer';
 import { DrawerScreen } from '../src/counter/DrawerScreen';
 import { DrawerSheet } from '../src/counter/DrawerSheet';
 import { today, useCounter, useMenu, usePayBeforePrep, useQueue } from '../src/counter/hooks';
+import { IncomingOrder } from '../src/counter/IncomingOrder';
+import { waitingToAccept } from '../src/counter/incoming';
 import { KitchenBar } from '../src/counter/KitchenBar';
 import { KitchenScreen } from '../src/counter/KitchenScreen';
 import { laneOf } from '../src/counter/lanes';
@@ -91,6 +93,10 @@ export default function CounterScreen() {
   );
   const ready = useMemo(
     () => (orders ?? []).filter((order) => laneOf(order, payBeforePrep) === 'ready'),
+    [orders, payBeforePrep],
+  );
+  const incoming = useMemo(
+    () => waitingToAccept(orders ?? [], payBeforePrep).length > 0,
     [orders, payBeforePrep],
   );
 
@@ -338,8 +344,23 @@ export default function CounterScreen() {
 
       <SaleDone done={done} onDismiss={() => setDone(null)} />
 
+      <IncomingOrder
+        orders={orders}
+        counter={counter}
+        payBeforePrep={payBeforePrep}
+        onDone={say}
+        onProblem={fail}
+      />
+
       {notice && (
-        <View style={[styles.toast, notice.problem && styles.toastProblem]} pointerEvents="none">
+        <View
+          style={[
+            styles.toast,
+            incoming && styles.toastRight,
+            notice.problem && styles.toastProblem,
+          ]}
+          pointerEvents="none"
+        >
           <Text style={[styles.toastText, notice.problem && styles.toastTextProblem]}>
             {notice.text}
           </Text>
@@ -362,6 +383,8 @@ const styles = themedStyles(() => ({
     paddingHorizontal: space.md,
     paddingVertical: 12,
   },
+  /** Out of the way of a new order's card, which sits bottom left. */
+  toastRight: { left: undefined, right: space.lg },
   toastProblem: { backgroundColor: colors.redSolid },
   toastText: { fontFamily: font.medium, fontSize: 15, color: colors.onInverse },
   toastTextProblem: { color: colors.onSolid },

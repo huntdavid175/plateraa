@@ -109,6 +109,7 @@ export const SYNCED_TABLES = [
       'deliveryFee',
       'deliveryFeeCollectedBy',
       'note',
+      'prepMinutes',
       'discountBps',
       'discountAmountInput',
       'subtotal',
@@ -367,6 +368,11 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
     // it sent, on any order. Forgetting the cursor brings it in for links already on the tablet.
     `ALTER TABLE payment_links ADD COLUMN device_id TEXT`,
     `DELETE FROM meta WHERE key = 'cursor'`,
+  ],
+  [
+    // The prep time chosen when an order from outside is accepted (10 Dec). No order has one
+    // yet, so there's nothing to pull again.
+    `ALTER TABLE orders ADD COLUMN prep_minutes INTEGER`,
   ],
 ];
 

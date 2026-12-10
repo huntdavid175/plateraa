@@ -88,6 +88,24 @@ const LIGHT = {
   cookingInk: '#10261A',
   readyBg: '#DAD8FB',
   readyInk: '#1A1917',
+  /**
+   * The card for a new order from outside (`IncomingOrder`): dark in both schemes, so it stands
+   * apart from the counter it floats over.
+   */
+  popup: '#1C1C1E',
+  popupRaised: '#2C2C2F',
+  popupLine: '#3A3A3E',
+  onPopup: '#F2F2F3',
+  /** Secondary words on `popup`; passes 4.5:1. */
+  onPopupMuted: '#A0A0A6',
+  /** Accept: white words on green, in both schemes. */
+  accept: '#15803D',
+  acceptPressed: '#166534',
+  /** Where an order from outside came from, on a tile with its letter. Same in both schemes. */
+  boltBg: '#34D186',
+  boltInk: '#07301B',
+  chowdeckBg: '#F5A524',
+  chowdeckInk: '#3A2203',
 };
 
 export type Palette = typeof LIGHT;
@@ -141,6 +159,17 @@ const DARK: Palette = {
   cookingInk: '#10261A',
   readyBg: '#DAD8FB',
   readyInk: '#1A1917',
+  popup: '#2C2C2F',
+  popupRaised: '#38383C',
+  popupLine: '#48484D',
+  onPopup: '#F2F2F3',
+  onPopupMuted: '#B0B0B6',
+  accept: '#15803D',
+  acceptPressed: '#166534',
+  boltBg: '#34D186',
+  boltInk: '#07301B',
+  chowdeckBg: '#F5A524',
+  chowdeckInk: '#3A2203',
 };
 
 export type Scheme = 'light' | 'dark';

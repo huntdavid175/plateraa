@@ -116,6 +116,8 @@ const orderUpdateItems = z.strictObject({
 const orderSetStatus = z.object({
   orderId: ulid,
   status: z.enum(ORDER_STATUSES).exclude(['NEW', 'CANCELLED', 'REFUNDED']),
+  /** When accepting an order from outside: the minutes the kitchen needs for it. */
+  prepMinutes: z.number().int().min(1).max(120).optional(),
 });
 
 const orderRef = z.object({ orderId: ulid });

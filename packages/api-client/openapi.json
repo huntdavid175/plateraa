@@ -4898,6 +4898,11 @@
                             "OUT_FOR_DELIVERY",
                             "COMPLETED"
                           ]
+                        },
+                        "prepMinutes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 120
                         }
                       },
                       "required": [
