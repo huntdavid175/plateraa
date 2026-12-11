@@ -2,7 +2,7 @@ import { pesewas } from '@brixx/shared';
 import { describe, expect, it } from 'vitest';
 import type { LaneOrder } from './lanes';
 import { upcomingNumber } from './numbers';
-import { byUrgency, filterOf, stillToPay } from './views';
+import { byUrgency, filterOf, lateCount, stillToPay } from './views';
 
 const NOW = new Date('2026-09-17T12:00:00.000Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -84,6 +84,19 @@ describe('the Orders screen', () => {
         }),
       ),
     ).toBe(4500);
+  });
+});
+
+describe('the late count on the Kitchen button', () => {
+  it('counts orders cooking for half as long again as their prep time, timed from payment', () => {
+    const cooking = [
+      { ...order('fresh', 5), paid_at: null },
+      { ...order('getting-late', 12), paid_at: null },
+      { ...order('late', 15), paid_at: null },
+      // Came in 40 minutes ago but paid 4 minutes ago: the kitchen's clock starts at payment.
+      { ...order('paid-late', 40), paid_at: minutesAgo(4) },
+    ];
+    expect(lateCount(cooking, NOW)).toBe(1);
   });
 });
 

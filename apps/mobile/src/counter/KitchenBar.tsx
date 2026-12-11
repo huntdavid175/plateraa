@@ -1,6 +1,4 @@
 import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
-import type { SyncState } from '../offline/engine';
-import { useEngineState, useTablet } from '../tablet/TabletProvider';
 import { usePressScale } from '../ui/press';
 import { colors, font, plural, radii, space, text, themed, themedStyles } from '../ui/theme';
 import { useNow } from './hooks';
@@ -109,31 +107,12 @@ function OrderCard({
   );
 }
 
-/** Online, offline (grey-blue) or signed out, always as a word. */
-function connectionOf(state: SyncState | null) {
-  if (!state || state.connection === 'unknown') {
-    return { word: 'Connecting', dot: colors.faint, ink: colors.muted };
-  }
-  if (state.connection === 'signed-out') {
-    return { word: 'Signed out', dot: colors.red, ink: colors.redInk };
-  }
-  if (state.connection === 'offline') {
-    return {
-      word: state.pending ? `Offline · ${state.pending} waiting` : 'Offline',
-      dot: colors.offlineInk,
-      ink: colors.offlineInk,
-    };
-  }
-  if (state.pending) {
-    return { word: `Uploading ${state.pending}`, dot: colors.online, ink: colors.goodInk };
-  }
-  return { word: 'Online', dot: colors.online, ink: colors.goodInk };
-}
-
 /**
- * The bar across the top of the counter: the kitchen at a glance, so a one-tablet counter never
- * leaves the till. A card for each order cooking (turning amber, then red) and each one ready to
- * hand over; tapping one shows it with its next step. The connection sits at the right.
+ * The bar across the top of the Counter tab: the kitchen at a glance, so a one-tablet counter
+ * never leaves the till. A card for each order cooking (turning amber, then red) and each one
+ * ready to hand over; tapping one shows it with its next step. Only on the Counter tab (11 Dec):
+ * the other tabs show these orders themselves, or need the room, and the connection is in the
+ * nav bar.
  */
 export function KitchenBar({
   cooking,
@@ -145,8 +124,6 @@ export function KitchenBar({
   /** An order in the bar was tapped: show it, with its next step. */
   onOrder: (order: QueueOrder) => void;
 }) {
-  const { engine } = useTablet();
-  const connection = connectionOf(useEngineState(engine));
   const now = useNow();
 
   return (
@@ -192,11 +169,6 @@ export function KitchenBar({
           );
         })}
       </ScrollView>
-
-      <View style={styles.status}>
-        <View style={[styles.dot, { backgroundColor: connection.dot }]} />
-        <Text style={[styles.statusWord, { color: connection.ink }]}>{connection.word}</Text>
-      </View>
     </View>
   );
 }
@@ -251,7 +223,4 @@ const styles = themedStyles(() => ({
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radii.pill },
   pillWord: { fontFamily: font.semibold, fontSize: text.label },
   route: { fontFamily: font.regular, fontSize: 13, color: colors.muted },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  statusWord: { fontFamily: font.medium, fontSize: text.small },
 }));

@@ -45,6 +45,16 @@ export const kitchenSince = (order: { paid_at: string | null; created_at_device:
     ? order.paid_at
     : order.created_at_device;
 
+/**
+ * How many orders cooking are late (half as long again as their prep time), for the count on the
+ * nav bar's Kitchen button: the kitchen bar shows only on the Counter tab.
+ */
+export const lateCount = (
+  cooking: readonly { paid_at: string | null; created_at_device: string; prepMinutes: number }[],
+  now: Date,
+) =>
+  cooking.filter((order) => urgency(kitchenSince(order), order.prepMinutes, now) === 'red').length;
+
 export const minutesSince = (iso: string, now: Date) =>
   Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
 

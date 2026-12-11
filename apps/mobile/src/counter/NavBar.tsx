@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { Alert, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { SyncState } from '../offline/engine';
 import { useEngineState, useLocalQuery, useTablet } from '../tablet/TabletProvider';
 import { saveAppearance } from '../ui/appearance';
 import { usePersonColour } from '../tablet/person-colours';
@@ -34,12 +35,44 @@ const TABS: readonly {
   { value: 'stock', label: 'Stock', Icon: StockIcon },
 ];
 
+/** Online, offline (grey-blue) or signed out, always as a word. */
+function connectionOf(state: SyncState | null) {
+  if (!state || state.connection === 'unknown') {
+    return { word: 'Connecting', dot: colors.faint, ink: colors.muted };
+  }
+  if (state.connection === 'signed-out') {
+    return { word: 'Signed out', dot: colors.red, ink: colors.redInk };
+  }
+  if (state.connection === 'offline') {
+    return {
+      word: state.pending ? `Offline · ${state.pending} waiting` : 'Offline',
+      dot: colors.offlineInk,
+      ink: colors.offlineInk,
+    };
+  }
+  if (state.pending) {
+    return { word: `Uploading ${state.pending}`, dot: colors.online, ink: colors.goodInk };
+  }
+  return { word: 'Online', dot: colors.online, ink: colors.goodInk };
+}
+
 /**
  * The bar along the bottom of the counter: who is on the till, one button per part of the app
  * (an icon and a word, the one in use in the brand colour), and More. A POS keeps its menu down
- * here, within reach of both thumbs on a tablet standing on the counter.
+ * here, within reach of both thumbs on a tablet standing on the counter. The connection sits
+ * before More, so it shows on every tab; Kitchen carries a red count of orders running late,
+ * since the kitchen bar shows only on the Counter tab.
  */
-export function NavBar({ tab, onTab }: { tab: CounterTab; onTab: (tab: CounterTab) => void }) {
+export function NavBar({
+  tab,
+  onTab,
+  late,
+}: {
+  tab: CounterTab;
+  onTab: (tab: CounterTab) => void;
+  /** Orders cooking that are late. */
+  late: number;
+}) {
   const { engine, staff, lock } = useTablet();
   const state = useEngineState(engine);
   const router = useRouter();
@@ -53,6 +86,7 @@ export function NavBar({ tab, onTab }: { tab: CounterTab; onTab: (tab: CounterTa
         WHERE source IN ('STOREFRONT', 'BOLT_FOOD', 'CHOWDECK') AND status = 'NEW'`,
     )?.[0]?.count ?? 0;
   const refused = state?.needsAttention ?? 0;
+  const connection = connectionOf(state);
   // The colour they were picked by on the lock screen, carried through to the till.
   const personColour = usePersonColour();
   const colour = personColour(staff?.id ?? '');
@@ -92,33 +126,44 @@ export function NavBar({ tab, onTab }: { tab: CounterTab; onTab: (tab: CounterTa
             {initialOf(staff?.displayName ?? '')}
           </Text>
         </View>
-        <Text style={styles.label} numberOfLines={1}>
+        <Text style={[styles.label, styles.name]} numberOfLines={1}>
           {staff?.displayName}
         </Text>
       </Pressable>
 
       {tabs.map((option) => {
         const on = option.value === tab;
-        const count = option.value === 'orders' ? toAccept : 0;
+        const count = option.value === 'orders' ? toAccept : option.value === 'kitchen' ? late : 0;
+        const said =
+          option.value === 'orders'
+            ? `${plural(count, 'online order')} to accept`
+            : `${plural(count, 'order')} late`;
         return (
           <Pressable
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={
-              count ? `${option.label}, ${plural(count, 'online order')} to accept` : option.label
-            }
+            accessibilityLabel={count ? `${option.label}, ${said}` : option.label}
             onPress={() => onTab(option.value)}
             style={({ pressed }) => [styles.item, on ? styles.itemOn : pressed && styles.pressed]}
           >
             <View style={styles.glyph}>
               <option.Icon color={on ? colors.brand : colors.muted} />
-              {count > 0 && <Count value={count} tone="brand" />}
+              {count > 0 && (
+                <Count value={count} tone={option.value === 'kitchen' ? 'red' : 'brand'} />
+              )}
             </View>
             <Text style={[styles.label, on && styles.labelOn]}>{option.label}</Text>
           </Pressable>
         );
       })}
+
+      <View style={styles.status} accessibilityLabel={`Connection: ${connection.word}`}>
+        <View style={[styles.dot, { backgroundColor: connection.dot }]} />
+        <Text style={[styles.statusWord, { color: connection.ink }]} numberOfLines={1}>
+          {connection.word}
+        </Text>
+      </View>
 
       <Pressable
         accessibilityRole="button"
@@ -182,7 +227,7 @@ export function NavBar({ tab, onTab }: { tab: CounterTab; onTab: (tab: CounterTa
   );
 }
 
-/** A count on an icon: online orders waiting to be accepted, or changes the server refused. */
+/** A count on an icon: online orders to accept, orders running late, or changes refused. */
 function Count({ value, tone }: { value: number; tone: 'brand' | 'red' }) {
   return (
     <View style={[styles.count, tone === 'red' && styles.countRed]}>
@@ -234,6 +279,11 @@ const styles = themedStyles(() => ({
   },
   initials: { fontFamily: font.semibold, fontSize: 13 },
   label: { fontFamily: font.medium, fontSize: 15, color: colors.muted },
+  /** A long name mustn't push the tabs off an 8" tablet. */
+  name: { maxWidth: 120 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.xs },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  statusWord: { fontFamily: font.medium, fontSize: text.small },
   labelOn: { fontFamily: font.semibold, color: colors.brandInk },
   count: {
     position: 'absolute',

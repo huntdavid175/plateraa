@@ -15,7 +15,14 @@ import { toDraft, type Checkout } from '../src/counter/checkout';
 import { asksForDrawer } from '../src/counter/drawer';
 import { DrawerScreen } from '../src/counter/DrawerScreen';
 import { DrawerSheet } from '../src/counter/DrawerSheet';
-import { today, useCounter, useMenu, usePayBeforePrep, useQueue } from '../src/counter/hooks';
+import {
+  today,
+  useCounter,
+  useMenu,
+  useNow,
+  usePayBeforePrep,
+  useQueue,
+} from '../src/counter/hooks';
 import { IncomingOrder } from '../src/counter/IncomingOrder';
 import { waitingToAccept } from '../src/counter/incoming';
 import { KitchenBar } from '../src/counter/KitchenBar';
@@ -34,6 +41,7 @@ import { QuickOrderSheet } from '../src/counter/QuickOrderSheet';
 import { SaleDone, type Done } from '../src/counter/SaleDone';
 import { StockScreen } from '../src/counter/StockScreen';
 import { addToTicket, priceTicket, replaceLine, type TicketLine } from '../src/counter/ticket';
+import { lateCount } from '../src/counter/views';
 import { phoneWords } from '../src/counter/words';
 import { problemText } from '../src/tablet/api';
 import { newId } from '../src/tablet/ids';
@@ -99,6 +107,8 @@ export default function CounterScreen() {
     () => waitingToAccept(orders ?? [], payBeforePrep).length > 0,
     [orders, payBeforePrep],
   );
+  const now = useNow();
+  const late = lateCount(cooking, now);
 
   if (!counter || !device) return null;
 
@@ -245,7 +255,10 @@ export default function CounterScreen() {
 
   return (
     <View style={styles.screen}>
-      <KitchenBar cooking={cooking} ready={ready} onOrder={(order) => setQuickId(order.id)} />
+      {/* The kitchen at a glance, for whoever is on the till; the other tabs have the room. */}
+      {tab === 'counter' && (
+        <KitchenBar cooking={cooking} ready={ready} onOrder={(order) => setQuickId(order.id)} />
+      )}
       <SyncBanner offline={false} refused={false} />
 
       {tab === 'counter' && (
@@ -281,7 +294,7 @@ export default function CounterScreen() {
       {tab === 'drawer' && <DrawerScreen counter={counter} />}
       {tab === 'stock' && <StockScreen counter={counter} />}
 
-      <NavBar tab={tab} onTab={setTab} />
+      <NavBar tab={tab} onTab={setTab} late={late} />
 
       <OptionsSheet
         item={picking?.item ?? null}
