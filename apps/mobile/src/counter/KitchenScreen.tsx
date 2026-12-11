@@ -10,7 +10,8 @@ import { useNow } from './hooks';
 import { laneOf, urgency } from './lanes';
 import { extrasText, type QueueOrder } from './queue';
 import { kitchenSince, minutesSince } from './views';
-import { kindLabel, nextStepLabel } from './words';
+import { SourceMark, isFromElsewhere } from './SourceMark';
+import { TYPE_LABELS, nextStepLabel } from './words';
 
 type View_ = 'cooking' | 'ready';
 
@@ -121,9 +122,14 @@ export function KitchenScreen({
                   ]}
                 >
                   <Text style={styles.number}>{order.display_number}</Text>
-                  <Text style={styles.source} numberOfLines={1}>
-                    {kindLabel(order)}
-                  </Text>
+                  <View style={styles.from}>
+                    {isFromElsewhere(order.source) && (
+                      <SourceMark source={order.source} size={40} />
+                    )}
+                    <Text style={styles.source} numberOfLines={1}>
+                      {TYPE_LABELS[order.type]}
+                    </Text>
+                  </View>
                   <View style={styles.time}>
                     <Text
                       style={[
@@ -224,7 +230,9 @@ const styles = themedStyles(() => ({
   headAmber: { backgroundColor: colors.amberBg },
   headRed: { backgroundColor: colors.redTint },
   number: { fontFamily: font.monoMedium, fontSize: 36, lineHeight: 44, color: colors.ink },
-  source: { flex: 1, fontFamily: font.medium, fontSize: 15, color: colors.text2 },
+  /** Bolt Food's, Chowdeck's or the online store's mark, then Pickup, Delivery or Dine-in. */
+  from: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  source: { flexShrink: 1, fontFamily: font.medium, fontSize: 17, color: colors.text2 },
   time: { alignItems: 'flex-end' },
   minutes: { fontFamily: font.monoMedium, fontSize: 22, color: colors.text2 },
   lateWord: { fontFamily: font.semibold, fontSize: 14 },
