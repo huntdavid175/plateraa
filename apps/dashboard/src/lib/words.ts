@@ -18,6 +18,8 @@ export const ORDER_WAY_WORDS: Record<OrderWay, string> = {
   INSTAGRAM: 'Instagram',
   BOLT_FOOD: 'Bolt Food',
   CHOWDECK: 'Chowdeck',
+  MENUFINDER: 'Menufinder',
+  RYNO: 'Ryno',
 };
 
 export const VENDOR_TYPE_WORDS: Record<VendorType, string> = {
@@ -44,6 +46,8 @@ export const SOURCE_WORDS: Record<OrderSource, string> = {
   STOREFRONT: 'Online',
   BOLT_FOOD: 'Bolt',
   CHOWDECK: 'Chowdeck',
+  MENUFINDER: 'Menufinder',
+  RYNO: 'Ryno',
   OTHER: 'Other',
 };
 

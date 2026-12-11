@@ -1,19 +1,19 @@
-import type { OrderSource } from '@brixx/shared';
+import { isDeliveryPlatform, type OrderSource } from '@brixx/shared';
 import { laneOf, type LaneOrder } from './lanes';
 
 /** Delivery apps: they take the customer's money and owe it to the vendor once it's accepted. */
-const PLATFORMS: ReadonlySet<OrderSource> = new Set(['BOLT_FOOD', 'CHOWDECK']);
+export const isPlatform = (source: OrderSource) => isDeliveryPlatform(source);
 
 /** Where orders come from without anyone at a counter typing them in. */
-const FROM_OUTSIDE: ReadonlySet<OrderSource> = new Set(['STOREFRONT', 'BOLT_FOOD', 'CHOWDECK']);
-
-export const isPlatform = (source: OrderSource) => PLATFORMS.has(source);
-export const isFromOutside = (source: OrderSource) => FROM_OUTSIDE.has(source);
+export const isFromOutside = (source: OrderSource) =>
+  source === 'STOREFRONT' || isDeliveryPlatform(source);
 
 /** Where an order from outside came from, as the new-order card names it. */
 export const OUTSIDE_NAMES: Partial<Record<OrderSource, string>> = {
   BOLT_FOOD: 'Bolt Food',
   CHOWDECK: 'Chowdeck',
+  MENUFINDER: 'Menufinder',
+  RYNO: 'Ryno',
   STOREFRONT: 'Online store',
 };
 

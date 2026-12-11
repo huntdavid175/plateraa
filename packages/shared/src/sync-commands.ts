@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Capability } from './capabilities.js';
-import { DELIVERY_FEE_COLLECTORS, ORDER_SOURCES } from './enums.js';
+import { DELIVERY_FEE_COLLECTORS, ORDER_SOURCES, isDeliveryPlatform } from './enums.js';
 import type { Pesewas } from './money.js';
 import { ORDER_STATUSES, ORDER_TYPES } from './order-state.js';
 import { normalizeGhanaPhone } from './phone.js';
@@ -93,8 +93,8 @@ const orderCreate = z
       });
     }
     // Phone orders are paid by a link sent to the caller, and the vendor's own riders need a
-    // number to call. Bolt Food and Chowdeck keep their customers' numbers to themselves.
-    const platform = order.source === 'BOLT_FOOD' || order.source === 'CHOWDECK';
+    // number to call. Delivery apps keep their customers' numbers to themselves.
+    const platform = isDeliveryPlatform(order.source);
     if (!order.customer && (order.source === 'PHONE' || (order.type === 'DELIVERY' && !platform))) {
       ctx.addIssue({
         code: 'custom',

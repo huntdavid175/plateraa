@@ -1318,7 +1318,7 @@ export interface components {
             vendorType: "CHOP_BAR" | "FAST_FOOD" | "CAFE_BAKERY" | "JUICE" | "CLOUD_KITCHEN" | "FOOD_TRUCK" | "OTHER";
             phone: string;
             area: string;
-            orderWays: ("WALK_INS" | "PHONE_CALLS" | "WHATSAPP" | "INSTAGRAM" | "BOLT_FOOD" | "CHOWDECK")[];
+            orderWays: ("WALK_INS" | "PHONE_CALLS" | "WHATSAPP" | "INSTAGRAM" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO")[];
         };
         BusinessCreatedDto_Output: {
             tenantId: string;
@@ -1472,7 +1472,7 @@ export interface components {
                     /** Format: date */
                     businessDate: string;
                     /** @enum {string} */
-                    source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+                    source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
                     /** @enum {string} */
                     type: "DINE_IN" | "PICKUP" | "DELIVERY";
                     externalReference?: string;
@@ -1807,7 +1807,7 @@ export interface components {
             displayNumber: string;
             businessDate: string;
             /** @enum {string} */
-            source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+            source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
             /** @enum {string} */
             type: "DINE_IN" | "PICKUP" | "DELIVERY";
             /** @enum {string} */
@@ -1832,7 +1832,7 @@ export interface components {
             displayNumber: string;
             businessDate: string;
             /** @enum {string} */
-            source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+            source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
             /** @enum {string} */
             type: "DINE_IN" | "PICKUP" | "DELIVERY";
             /** @enum {string} */
@@ -1937,7 +1937,7 @@ export interface components {
                 displayNumber: string;
                 businessDate: string;
                 /** @enum {string} */
-                source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+                source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
                 /** @enum {string} */
                 type: "DINE_IN" | "PICKUP" | "DELIVERY";
                 /** @enum {string} */
@@ -1986,7 +1986,7 @@ export interface components {
             }[];
             bySource: {
                 /** @enum {string} */
-                source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+                source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
                 orders: number;
                 sales: number;
             }[];
@@ -2030,7 +2030,7 @@ export interface components {
             }[];
             bySource: {
                 /** @enum {string} */
-                source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+                source: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
                 orders: number;
                 sales: number;
             }[];
@@ -3659,7 +3659,7 @@ export interface operations {
                 date?: string;
                 from?: string;
                 to?: string;
-                source?: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "OTHER";
+                source?: "POS" | "PHONE" | "STOREFRONT" | "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO" | "OTHER";
                 type?: "DINE_IN" | "PICKUP" | "DELIVERY";
                 paid?: "PAID" | "UNPAID" | "REFUND_OWED" | "CANCELLED";
                 method?: string;

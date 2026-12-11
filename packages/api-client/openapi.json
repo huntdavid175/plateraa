@@ -569,6 +569,8 @@
                 "STOREFRONT",
                 "BOLT_FOOD",
                 "CHOWDECK",
+                "MENUFINDER",
+                "RYNO",
                 "OTHER"
               ]
             }
@@ -3850,7 +3852,7 @@
           },
           "orderWays": {
             "minItems": 1,
-            "maxItems": 6,
+            "maxItems": 8,
             "type": "array",
             "items": {
               "type": "string",
@@ -3860,7 +3862,9 @@
                 "WHATSAPP",
                 "INSTAGRAM",
                 "BOLT_FOOD",
-                "CHOWDECK"
+                "CHOWDECK",
+                "MENUFINDER",
+                "RYNO"
               ]
             }
           }
@@ -4559,6 +4563,8 @@
                             "STOREFRONT",
                             "BOLT_FOOD",
                             "CHOWDECK",
+                            "MENUFINDER",
+                            "RYNO",
                             "OTHER"
                           ]
                         },
@@ -5875,6 +5881,8 @@
               "STOREFRONT",
               "BOLT_FOOD",
               "CHOWDECK",
+              "MENUFINDER",
+              "RYNO",
               "OTHER"
             ]
           },
@@ -6011,6 +6019,8 @@
               "STOREFRONT",
               "BOLT_FOOD",
               "CHOWDECK",
+              "MENUFINDER",
+              "RYNO",
               "OTHER"
             ]
           },
@@ -6564,6 +6574,8 @@
                     "STOREFRONT",
                     "BOLT_FOOD",
                     "CHOWDECK",
+                    "MENUFINDER",
+                    "RYNO",
                     "OTHER"
                   ]
                 },
@@ -6835,6 +6847,8 @@
                     "STOREFRONT",
                     "BOLT_FOOD",
                     "CHOWDECK",
+                    "MENUFINDER",
+                    "RYNO",
                     "OTHER"
                   ]
                 },
@@ -7089,6 +7103,8 @@
                     "STOREFRONT",
                     "BOLT_FOOD",
                     "CHOWDECK",
+                    "MENUFINDER",
+                    "RYNO",
                     "OTHER"
                   ]
                 },

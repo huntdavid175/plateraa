@@ -23,6 +23,8 @@ describe('orders waiting to be accepted', () => {
   it('shows a new delivery-app order before it is paid, since the platform pays on accept', () => {
     expect(canActOn(order('BOLT_FOOD', 'NEW'), true)).toBe(true);
     expect(canActOn(order('CHOWDECK', 'NEW'), true)).toBe(true);
+    expect(canActOn(order('MENUFINDER', 'NEW'), true)).toBe(true);
+    expect(canActOn(order('RYNO', 'NEW'), true)).toBe(true);
   });
 
   it('waits for an online order paid online to be paid first', () => {

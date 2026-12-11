@@ -1,3 +1,4 @@
+import { DELIVERY_PLATFORMS } from '@brixx/shared';
 import { useRouter } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { Alert, Modal, Pressable, Text, View } from 'react-native';
@@ -17,6 +18,11 @@ import {
   type IconProps,
 } from '../ui/icons';
 import { colors, font, getScheme, plural, radii, space, text, themedStyles } from '../ui/theme';
+
+/** The online store and every delivery app, for the count of orders waiting to be accepted. */
+const OUTSIDE_SOURCES = ['STOREFRONT', ...DELIVERY_PLATFORMS]
+  .map((source) => `'${source}'`)
+  .join(', ');
 
 export type CounterTab = 'counter' | 'orders' | 'kitchen' | 'drawer' | 'stock';
 
@@ -79,11 +85,11 @@ export function NavBar({
   const [menuOpen, setMenuOpen] = useState(false);
   // The menu rises from above this bar, which sits above the tablet's navigation bar.
   const insets = useSafeAreaInsets();
-  // Orders from outside (the online store, Bolt Food, Chowdeck) waiting for someone to accept.
+  // Orders from outside (the online store and the delivery apps) waiting for someone to accept.
   const toAccept =
     useLocalQuery<{ count: number }>(
       `SELECT count(*) AS count FROM orders
-        WHERE source IN ('STOREFRONT', 'BOLT_FOOD', 'CHOWDECK') AND status = 'NEW'`,
+        WHERE source IN (${OUTSIDE_SOURCES}) AND status = 'NEW'`,
     )?.[0]?.count ?? 0;
   const refused = state?.needsAttention ?? 0;
   const connection = connectionOf(state);

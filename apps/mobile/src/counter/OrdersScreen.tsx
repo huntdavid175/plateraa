@@ -30,9 +30,11 @@ import {
   stillToPay,
   type OrderFilter,
 } from './views';
+import { isPlatform } from './incoming';
 import { SourceMark } from './SourceMark';
 import {
   CANCEL_REASONS,
+  SOURCE_LABELS,
   STATUS_LABELS,
   TYPE_LABELS,
   kindLabel,
@@ -321,8 +323,7 @@ function OrderDetail({
     (lane === 'kitchen' || lane === 'ready') && !order.on_hold
       ? nextStepLabel(order.status, order.type)
       : null;
-  const platform =
-    order.source === 'BOLT_FOOD' ? 'Bolt' : order.source === 'CHOWDECK' ? 'Chowdeck' : null;
+  const platform = isPlatform(order.source) ? SOURCE_LABELS[order.source] : null;
   const steps = stepsOf(order.type);
   const reached = steps.indexOf(order.status === 'NEW' ? 'CONFIRMED' : order.status);
   // One open link at a time: a new one once the last has failed or expired.

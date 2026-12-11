@@ -13,6 +13,8 @@ export const SOURCE_LABELS: Record<OrderSource, string> = {
   STOREFRONT: 'Online',
   BOLT_FOOD: 'Bolt',
   CHOWDECK: 'Chowdeck',
+  MENUFINDER: 'Menufinder',
+  RYNO: 'Ryno',
   OTHER: 'Other',
 };
 

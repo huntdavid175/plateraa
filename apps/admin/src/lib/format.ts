@@ -98,6 +98,8 @@ const ORDER_WAYS: Record<string, string> = {
   INSTAGRAM: 'Instagram',
   BOLT_FOOD: 'Bolt Food',
   CHOWDECK: 'Chowdeck',
+  MENUFINDER: 'Menufinder',
+  RYNO: 'Ryno',
 };
 export const orderWay = (key: string) => ORDER_WAYS[key] ?? sentence(key);
 
@@ -110,6 +112,8 @@ const ORDER_WORDS: Record<string, string> = {
   STOREFRONT: 'Online store',
   BOLT_FOOD: 'Bolt Food',
   CHOWDECK: 'Chowdeck',
+  MENUFINDER: 'Menufinder',
+  RYNO: 'Ryno',
 };
 export const orderWord = (key: string) => ORDER_WORDS[key] ?? sentence(key);
 

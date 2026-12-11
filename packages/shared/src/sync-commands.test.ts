@@ -80,8 +80,8 @@ describe('sync commands', () => {
     );
   });
 
-  it('takes Bolt Food and Chowdeck orders without a customer number', () => {
-    for (const source of ['BOLT_FOOD', 'CHOWDECK']) {
+  it('takes delivery-app orders without a customer number', () => {
+    for (const source of ['BOLT_FOOD', 'CHOWDECK', 'MENUFINDER', 'RYNO']) {
       expect(
         parse({ ...walkIn, payload: { ...walkIn.payload, source, type: 'PICKUP' } }).success,
       ).toBe(true);

@@ -15,6 +15,8 @@ export const ORDER_WAYS = [
   'INSTAGRAM',
   'BOLT_FOOD',
   'CHOWDECK',
+  'MENUFINDER',
+  'RYNO',
 ] as const;
 export type OrderWay = (typeof ORDER_WAYS)[number];
 
@@ -42,9 +44,21 @@ export const ORDER_SOURCES = [
   'STOREFRONT',
   'BOLT_FOOD',
   'CHOWDECK',
+  'MENUFINDER',
+  'RYNO',
   'OTHER',
 ] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
+
+/**
+ * The delivery apps whose orders come in through their APIs (Menufinder and Ryno joined on 11 Dec). They
+ * keep their customers' numbers to themselves, and their orders are paid on the platform.
+ */
+export const DELIVERY_PLATFORMS = ['BOLT_FOOD', 'CHOWDECK', 'MENUFINDER', 'RYNO'] as const;
+export type DeliveryPlatform = (typeof DELIVERY_PLATFORMS)[number];
+
+export const isDeliveryPlatform = (source: OrderSource): source is DeliveryPlatform =>
+  (DELIVERY_PLATFORMS as readonly OrderSource[]).includes(source);
 
 export const STATIONS = ['KITCHEN', 'DRINKS'] as const;
 export type Station = (typeof STATIONS)[number];

@@ -48,6 +48,8 @@ import type { HandlerContext } from '../sync/sync.types';
 const PLATFORMS = {
   bolt: { source: 'BOLT_FOOD', name: 'Bolt Food', prefix: 'BF' },
   chowdeck: { source: 'CHOWDECK', name: 'Chowdeck', prefix: 'CD' },
+  menufinder: { source: 'MENUFINDER', name: 'Menufinder', prefix: 'MF' },
+  ryno: { source: 'RYNO', name: 'Ryno', prefix: 'RY' },
 } as const satisfies Record<string, { source: OrderSource; name: string; prefix: string }>;
 
 const NAMES = [
@@ -100,7 +102,7 @@ async function main() {
     throw new Error('Pretend orders only go to the dev database, never to production.');
   }
   const fromWord = (flagValue(args, '--from') ?? 'bolt').toLowerCase();
-  if (!(fromWord in PLATFORMS)) throw new Error('--from takes bolt or chowdeck');
+  if (!(fromWord in PLATFORMS)) throw new Error('--from takes bolt, chowdeck, menufinder or ryno');
   const platform = PLATFORMS[fromWord as keyof typeof PLATFORMS];
   const type: OrderType = args.includes('--pickup') ? 'PICKUP' : 'DELIVERY';
   const fromAt = args.indexOf('--from');
@@ -109,7 +111,7 @@ async function main() {
     ?.trim();
   if (!wanted) {
     throw new Error(
-      'Say which business: simulate:platform-order "<business name or slug>" [--from bolt|chowdeck] [--pickup]',
+      'Say which business: simulate:platform-order "<business name or slug>" [--from bolt|chowdeck|menufinder|ryno] [--pickup]',
     );
   }
 

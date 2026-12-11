@@ -141,6 +141,20 @@
       "when": 1796909362158,
       "tag": "0019_order_prep_minutes",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796980008619,
+      "tag": "0020_menufinder",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796982097337,
+      "tag": "0021_ryno",
+      "breakpoints": true
     }
   ]
 }
