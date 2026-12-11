@@ -88,6 +88,109 @@ export function MoreIcon({ color }: IconProps) {
   );
 }
 
+/**
+ * Small icons, 14 × 14, that sit in a line of words: how an order is handed over, and what it
+ * costs. Drawn the same way as the nav bar's, in a thinner line.
+ */
+
+/** Pickup: a bag with its handle. */
+export function PickupIcon({ color }: IconProps) {
+  return (
+    <View style={[small.box, small.bottom]}>
+      <View style={[small.handle, { borderColor: color }]} />
+      <View style={[small.bag, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** Delivery: a scooter, two wheels under a deck, the stem and handlebar at the front. */
+export function DeliveryIcon({ color }: IconProps) {
+  return (
+    <View style={small.box}>
+      <View style={[small.bar, { backgroundColor: color }]} />
+      <View style={[small.stem, { backgroundColor: color }]} />
+      <View style={[small.deck, { backgroundColor: color }]} />
+      <View style={[small.wheel, small.wheelBack, { borderColor: color }]} />
+      <View style={[small.wheel, small.wheelFront, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** Dine-in: a fork and a knife. */
+export function DineInIcon({ color }: IconProps) {
+  return (
+    <View style={[small.box, small.cutlery]}>
+      <View style={small.fork}>
+        <View style={small.tines}>
+          {[0, 1, 2].map((tine) => (
+            <View key={tine} style={[small.tine, { backgroundColor: color }]} />
+          ))}
+        </View>
+        <View style={[small.neck, { backgroundColor: color }]} />
+        <View style={[small.shaft, { backgroundColor: color }]} />
+      </View>
+      <View style={small.fork}>
+        <View style={[small.blade, { backgroundColor: color }]} />
+        <View style={[small.shaft, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+/** Money: a banknote. */
+export function CashIcon({ color }: IconProps) {
+  return (
+    <View style={small.box}>
+      <View style={[small.note, { borderColor: color }]}>
+        <View style={[small.coin, { borderColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+const small = StyleSheet.create({
+  box: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
+  bottom: { justifyContent: 'flex-end' },
+  handle: {
+    width: 6,
+    height: 4,
+    borderWidth: 1.5,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+  },
+  bag: { width: 12, height: 9, borderWidth: 1.5, borderRadius: 2 },
+  bar: { position: 'absolute', top: 1, right: 1, width: 4, height: 1.5, borderRadius: 1 },
+  stem: { position: 'absolute', top: 1, right: 2, width: 1.5, height: 9, borderRadius: 1 },
+  deck: { position: 'absolute', bottom: 4, left: 2, width: 10, height: 1.5, borderRadius: 1 },
+  wheel: {
+    position: 'absolute',
+    bottom: 0,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    borderWidth: 1.5,
+  },
+  wheelBack: { left: 0 },
+  wheelFront: { right: 0 },
+  cutlery: { flexDirection: 'row', gap: 3 },
+  fork: { alignItems: 'center', height: 13 },
+  tines: { flexDirection: 'row', gap: 1 },
+  tine: { width: 1.2, height: 4 },
+  neck: { width: 5, height: 1.5 },
+  blade: { width: 3, height: 6, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
+  shaft: { flex: 1, width: 1.5, borderRadius: 1 },
+  note: {
+    width: 14,
+    height: 9,
+    borderWidth: 1.5,
+    borderRadius: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coin: { width: 4, height: 4, borderRadius: 2, borderWidth: 1.2 },
+});
+
 const styles = StyleSheet.create({
   box: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },

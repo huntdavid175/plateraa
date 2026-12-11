@@ -6,6 +6,7 @@ import { useEngineState } from '../tablet/TabletProvider';
 import { Button } from '../ui/Button';
 import { Badge, Chip } from '../ui/controls';
 import { Field, Label } from '../ui/Field';
+import { CashIcon, DeliveryIcon, DineInIcon, PickupIcon, type IconProps } from '../ui/icons';
 import { cedis, colors, font, radii, space, text, themed, themedStyles, timeOf } from '../ui/theme';
 import {
   advance,
@@ -74,6 +75,13 @@ function statusTone(status: OrderStatus): Tone {
   if (status === 'NEW' || status === 'CONFIRMED') return 'info';
   return 'neutral';
 }
+
+/** How an order is handed over, as the icon beside its word in the list. */
+const TYPE_ICONS: Record<OrderType, (props: IconProps) => React.JSX.Element> = {
+  PICKUP: PickupIcon,
+  DELIVERY: DeliveryIcon,
+  DINE_IN: DineInIcon,
+};
 
 const stepsOf = (type: OrderType): OrderStatus[] =>
   type === 'DELIVERY'
@@ -200,9 +208,10 @@ export function OrdersScreen({
 }
 
 /**
- * One order in the list, in two lines: who (or what) and the flags that must not be missed, then
- * how it came in and what's in it; the total, and where it stands, on the right. The chosen
- * order is raised off the list, the way a chosen segment is.
+ * One order in the list, led by where it came from, in two lines: who (or, with no customer,
+ * what) and the flags that must not be missed, then its number, how it's handed over and its
+ * total; where it stands, and how long ago, on the right. The chosen order is raised off the
+ * list, the way a chosen segment is.
  */
 function OrderRow({
   order,
@@ -226,6 +235,7 @@ function OrderRow({
   const held = order.on_hold && open;
   const status = held ? 'On hold' : STATUS_LABELS[order.status];
   const tone = held ? 'amber' : statusTone(order.status);
+  const TypeIcon = TYPE_ICONS[order.type];
 
   return (
     <Pressable
@@ -251,24 +261,32 @@ function OrderRow({
           {refundOwed && <Badge label="Refund owed" tone="amber" strong />}
           {order.provisional ? <Badge label="Not synced yet" tone="offline" /> : null}
         </View>
-        <Text style={styles.summary} numberOfLines={1}>
+        <View style={styles.facts}>
           <Text style={styles.rowNumber}>{order.display_number}</Text>
-          {` · ${TYPE_LABELS[order.type]}`}
-          {who ? ` · ${summary}` : ''}
-        </Text>
+          <View style={styles.fact}>
+            <TypeIcon color={colors.muted} />
+            <Text style={styles.factWord}>{TYPE_LABELS[order.type]}</Text>
+          </View>
+          <View style={styles.fact}>
+            <CashIcon color={colors.muted} />
+            <Text style={styles.rowTotal}>{cedis(order.total)}</Text>
+          </View>
+        </View>
       </View>
       <View style={styles.rowEnd}>
-        <Text style={styles.rowTotal}>{cedis(order.total)}</Text>
-        <Text style={styles.rowStatus} numberOfLines={1}>
-          <Text style={{ color: TONE_INK[tone] }}>{status}</Text>
-          {' · '}
-          {open ? (
-            <Text style={[late === 'amber' && styles.amberText, late === 'red' && styles.redText]}>
-              {minutesSince(order.created_at_device, now)}m
-            </Text>
-          ) : (
-            timeOf(order.created_at_device)
-          )}
+        <Text style={[styles.rowStatus, { color: TONE_INK[tone] }]} numberOfLines={1}>
+          {status}
+        </Text>
+        <Text
+          style={[
+            styles.age,
+            open && late === 'amber' && styles.amberText,
+            open && late === 'red' && styles.redText,
+          ]}
+        >
+          {open
+            ? `${minutesSince(order.created_at_device, now)} min ago`
+            : timeOf(order.created_at_device)}
         </Text>
       </View>
     </Pressable>
@@ -671,14 +689,17 @@ const styles = themedStyles(() => ({
   edge: { alignSelf: 'stretch', width: 4 },
   edgeRed: { backgroundColor: colors.red },
   edgeBrand: { backgroundColor: colors.brand },
-  rowNumber: { fontFamily: font.monoMedium, color: colors.ink },
+  rowNumber: { fontFamily: font.monoMedium, fontSize: 13, color: colors.ink },
+  /** The second line: number, how it's handed over, the total, each a short fact. */
+  facts: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  factWord: { fontFamily: font.regular, fontSize: 13, color: colors.muted },
   rowBody: { flex: 1, gap: 3, paddingVertical: 12 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   who: { flexShrink: 1, fontFamily: font.medium, fontSize: 15, color: colors.ink },
-  summary: { fontFamily: font.regular, fontSize: 13, color: colors.muted },
   rowEnd: { alignItems: 'flex-end', gap: 3, maxWidth: '38%' },
-  rowTotal: { fontFamily: font.monoMedium, fontSize: 15, color: colors.ink },
-  rowStatus: { fontFamily: font.medium, fontSize: 13, color: colors.muted },
+  rowTotal: { fontFamily: font.monoMedium, fontSize: 13, color: colors.ink },
+  rowStatus: { fontFamily: font.semibold, fontSize: 14, color: colors.muted },
   age: { fontFamily: font.monoMedium, fontSize: 13, color: colors.muted },
   amberText: { color: colors.amberInk },
   redText: { color: colors.redInk },
