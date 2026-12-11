@@ -234,53 +234,59 @@ export function ShareDonut({
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const active = hovered ?? picked;
+  // Ring beside the list when the panel has room for both, else above it: by the panel's width,
+  // not the window's, so it holds in a third of the page as well as a half.
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
-      <div className="w-[200px] shrink-0">
-        <DonutChart
-          label={label}
-          unit={unit}
-          totalLabel={totalLabel}
-          size={200}
-          thickness={18}
-          legend={false}
-          emptyLabel={emptyLabel}
-          data={parts}
-          activeKey={active}
-          onActiveChange={setPicked}
-        />
+    <div className="@container">
+      <div className="flex flex-col items-center gap-5 @md:flex-row @md:gap-8">
+        <div className="w-[200px] shrink-0">
+          <DonutChart
+            label={label}
+            unit={unit}
+            totalLabel={totalLabel}
+            size={200}
+            thickness={18}
+            legend={false}
+            emptyLabel={emptyLabel}
+            data={parts}
+            activeKey={active}
+            onActiveChange={setPicked}
+          />
+        </div>
+        {total > 0 && (
+          <ul
+            className="flex w-full min-w-0 flex-1 flex-col divide-y"
+            onMouseLeave={() => setHovered(null)}
+          >
+            {parts.map((d) => (
+              <li
+                key={d.key}
+                className={cn(
+                  'flex cursor-default items-center gap-3 py-2 text-sm transition-opacity',
+                  active && active !== d.key && 'opacity-50',
+                )}
+                onMouseEnter={() => setHovered(d.key)}
+              >
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ background: d.color }}
+                  aria-hidden
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">{d.label}</span>
+                  {d.note && (
+                    <span className="truncate text-xs text-muted-foreground">{d.note}</span>
+                  )}
+                </span>
+                <span className="font-mono tabular-nums">{d.value.toLocaleString('en-GH')}</span>
+                <span className="w-10 text-right font-mono text-muted-foreground tabular-nums">
+                  {Math.round((d.value / total) * 100)}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {total > 0 && (
-        <ul
-          className="flex w-full min-w-0 flex-1 flex-col divide-y"
-          onMouseLeave={() => setHovered(null)}
-        >
-          {parts.map((d) => (
-            <li
-              key={d.key}
-              className={cn(
-                'flex cursor-default items-center gap-3 py-2 text-sm transition-opacity',
-                active && active !== d.key && 'opacity-50',
-              )}
-              onMouseEnter={() => setHovered(d.key)}
-            >
-              <span
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ background: d.color }}
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">{d.label}</span>
-                {d.note && <span className="truncate text-xs text-muted-foreground">{d.note}</span>}
-              </span>
-              <span className="font-mono tabular-nums">{d.value.toLocaleString('en-GH')}</span>
-              <span className="w-10 text-right font-mono text-muted-foreground tabular-nums">
-                {Math.round((d.value / total) * 100)}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

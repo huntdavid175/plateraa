@@ -185,6 +185,7 @@ function RankedList({
   heading,
   unit,
   rows,
+  split = false,
 }: {
   label: string;
   /** The column words over the figures, such as "Sold". */
@@ -192,14 +193,69 @@ function RankedList({
   /** What the figure counts, for screen readers ("sold", "orders"). */
   unit: string;
   rows: Ranked[];
+  /** On a wide screen, the first half on the left and the rest on the right (a full-width panel). */
+  split?: boolean;
 }) {
   const top = Math.max(1, ...rows.map((r) => r.value));
+  if (!split) {
+    return (
+      <div className="border-t pt-2 pb-3">
+        <RankedColumn label={label} heading={heading} unit={unit} rows={rows} top={top} />
+      </div>
+    );
+  }
+  const half = Math.ceil(rows.length / 2);
+  return (
+    <div className="grid border-t pt-2 pb-3 lg:grid-cols-2 lg:divide-x">
+      <RankedColumn
+        label={label}
+        heading={heading}
+        unit={unit}
+        rows={rows.slice(0, half)}
+        top={top}
+      />
+      <RankedColumn
+        label={label}
+        heading={heading}
+        unit={unit}
+        rows={rows.slice(half)}
+        top={top}
+        start={half}
+        // Stacked on a narrow screen, the second half carries on under the first's heading.
+        headingClassName="hidden lg:flex"
+      />
+    </div>
+  );
+}
+
+function RankedColumn({
+  label,
+  heading,
+  unit,
+  rows,
+  top,
+  start = 0,
+  headingClassName = 'flex',
+}: {
+  label: string;
+  heading: string;
+  unit: string;
+  rows: Ranked[];
+  /** The first row's figure overall, which every bar is measured against. */
+  top: number;
+  /** How many rows come before this column, for its places. */
+  start?: number;
+  headingClassName?: string;
+}) {
   const figures = 'grid grid-cols-[3rem_5.5rem] justify-items-end gap-x-3 font-mono text-sm';
   return (
-    <div className="border-t pt-2 pb-3">
+    <div className="@container min-w-0">
       <div
         aria-hidden
-        className="flex items-center justify-between gap-4 px-5 pt-1 pb-1.5 text-xs text-muted-foreground"
+        className={cn(
+          'items-center justify-between gap-4 px-5 pt-1 pb-1.5 text-xs text-muted-foreground',
+          headingClassName,
+        )}
       >
         <span className="pl-8">{label}</span>
         <span className={cn(figures, 'font-sans text-xs')}>
@@ -207,19 +263,19 @@ function RankedList({
           <span>Worth</span>
         </span>
       </div>
-      <ol aria-label={label} className="flex flex-col">
+      <ol aria-label={label} start={start + 1} className="flex flex-col">
         {rows.map((r, index) => (
           <li key={r.key} className="flex flex-col gap-1.5 px-5 py-2">
             <span className="flex items-baseline justify-between gap-4">
               <span className="flex min-w-0 items-baseline gap-3">
                 <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                  {index + 1}
+                  {start + index + 1}
                 </span>
-                {/* The note sits beside the name, or under it on a phone. */}
-                <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-3">
-                  <span className="truncate text-sm font-medium">{r.name}</span>
+                {/* The note sits beside the name, or under it in a narrow column. */}
+                <span className="flex min-w-0 flex-col @lg:flex-row @lg:items-baseline @lg:gap-3">
+                  <span className="max-w-full shrink-0 truncate text-sm font-medium">{r.name}</span>
                   {r.note && (
-                    <span className="shrink-0 text-xs text-muted-foreground">{r.note}</span>
+                    <span className="min-w-0 truncate text-xs text-muted-foreground">{r.note}</span>
                   )}
                 </span>
               </span>
@@ -476,7 +532,7 @@ export function AnalyticsPage() {
           </Body>
         </Panel>
 
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
           <Panel
             title="Busiest hours"
             description={
@@ -539,7 +595,7 @@ export function AnalyticsPage() {
           </Panel>
         </div>
 
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-2 xl:grid-cols-3">
           <Panel title="How customers pay" description="Confirmed payments, by orders">
             <Body>
               {a ? (
@@ -560,7 +616,7 @@ export function AnalyticsPage() {
               )}
             </Body>
           </Panel>
-          <Panel title="Dine-in, pickup and delivery">
+          <Panel title="Dine-in, pickup and delivery" description="Orders, by how they were served">
             <Body>
               {a ? (
                 <ShareDonut
@@ -580,7 +636,11 @@ export function AnalyticsPage() {
               )}
             </Body>
           </Panel>
-          <Panel title="Where orders come from">
+          <Panel
+            title="Where orders come from"
+            description="Orders, by where they were placed"
+            className="lg:col-span-2 xl:col-span-1"
+          >
             <Body>
               {a ? (
                 <ShareDonut
@@ -599,6 +659,59 @@ export function AnalyticsPage() {
                 <Skeleton lines={5} />
               )}
             </Body>
+          </Panel>
+        </div>
+
+        <Panel title="Top items" description="The ten most sold, across every business">
+          {!a ? (
+            <Loading lines={8} />
+          ) : a.topItems.length ? (
+            <RankedList
+              label="Item"
+              heading="Sold"
+              split
+              unit="sold"
+              rows={a.topItems.map((item) => ({
+                key: item.name,
+                name: item.name,
+                note: item.businesses > 1 ? `at ${businessesWord(item.businesses)}` : undefined,
+                value: item.quantity,
+                worth: item.value,
+              }))}
+            />
+          ) : (
+            <PanelEmpty
+              icon={emptyIcon(UtensilsCrossed)}
+              title="No items sold in this period"
+              description="The ten items sold most across Brixx show here."
+            />
+          )}
+        </Panel>
+
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
+          <Panel title="Areas" description="Where the orders are, by the businesses’ areas">
+            {!a ? (
+              <Loading lines={6} />
+            ) : a.byArea.length ? (
+              <RankedList
+                label="Area"
+                heading="Orders"
+                unit="orders"
+                rows={a.byArea.map((r) => ({
+                  key: r.key,
+                  name: r.key,
+                  note: businessesWord(r.businesses),
+                  value: r.orders,
+                  worth: r.value,
+                }))}
+              />
+            ) : (
+              <PanelEmpty
+                icon={emptyIcon(MapPin)}
+                title="No orders in this period"
+                description="Each area’s orders show here, from the area each business gave."
+              />
+            )}
           </Panel>
           <Panel
             title="Kinds of business"
@@ -629,58 +742,7 @@ export function AnalyticsPage() {
           </Panel>
         </div>
 
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-2">
-          <Panel title="Top items" description="The ten most sold, across every business">
-            {!a ? (
-              <Loading lines={8} />
-            ) : a.topItems.length ? (
-              <RankedList
-                label="Item"
-                heading="Sold"
-                unit="sold"
-                rows={a.topItems.map((item) => ({
-                  key: item.name,
-                  name: item.name,
-                  note: item.businesses > 1 ? `at ${businessesWord(item.businesses)}` : undefined,
-                  value: item.quantity,
-                  worth: item.value,
-                }))}
-              />
-            ) : (
-              <PanelEmpty
-                icon={emptyIcon(UtensilsCrossed)}
-                title="No items sold in this period"
-                description="The ten items sold most across Brixx show here."
-              />
-            )}
-          </Panel>
-          <Panel title="Areas" description="Where the orders are, by the businesses’ areas">
-            {!a ? (
-              <Loading lines={6} />
-            ) : a.byArea.length ? (
-              <RankedList
-                label="Area"
-                heading="Orders"
-                unit="orders"
-                rows={a.byArea.map((r) => ({
-                  key: r.key,
-                  name: r.key,
-                  note: businessesWord(r.businesses),
-                  value: r.orders,
-                  worth: r.value,
-                }))}
-              />
-            ) : (
-              <PanelEmpty
-                icon={emptyIcon(MapPin)}
-                title="No orders in this period"
-                description="Each area’s orders show here, from the area each business gave."
-              />
-            )}
-          </Panel>
-        </div>
-
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
           <Panel title="From sign-up to trading" description="Every business, all time">
             <div className="flex flex-col gap-4 border-t px-5 py-5">
               {f ? (
