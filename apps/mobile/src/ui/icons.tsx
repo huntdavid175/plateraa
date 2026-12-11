@@ -65,6 +65,18 @@ export function StockIcon({ color }: IconProps) {
   );
 }
 
+/** The online store: a globe. */
+export function OnlineIcon({ color }: IconProps) {
+  return (
+    <View style={styles.box}>
+      <View style={[styles.globe, { borderColor: color }]}>
+        <View style={[styles.meridian, { borderColor: color }]} />
+        <View style={[styles.equator, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
 /** More: the menu of everything else. */
 export function MoreIcon({ color }: IconProps) {
   return (
@@ -120,6 +132,23 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     borderWidth: 2,
   },
+  globe: {
+    width: 20,
+    height: 20,
+    borderWidth: 2,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meridian: {
+    position: 'absolute',
+    top: -2,
+    width: 9,
+    height: 20,
+    borderWidth: 2,
+    borderRadius: 5,
+  },
+  equator: { width: 16, height: 2 },
   stack: { gap: 4 },
   bar: { width: 18, height: 2, borderRadius: 1 },
 });

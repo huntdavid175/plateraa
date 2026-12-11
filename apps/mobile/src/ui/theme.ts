@@ -101,6 +101,9 @@ const LIGHT = {
   /** Accept: white words on green, in both schemes. */
   accept: '#15803D',
   acceptPressed: '#166534',
+  /** The online store's mark, a globe on sky; in-house orders use `tile` and `muted`. */
+  webBg: '#DCEAF9',
+  webInk: '#1E4A75',
 };
 
 export type Palette = typeof LIGHT;
@@ -161,6 +164,8 @@ const DARK: Palette = {
   onPopupMuted: '#B0B0B6',
   accept: '#15803D',
   acceptPressed: '#166534',
+  webBg: '#1D3247',
+  webInk: '#BBD6F2',
 };
 
 export type Scheme = 'light' | 'dark';

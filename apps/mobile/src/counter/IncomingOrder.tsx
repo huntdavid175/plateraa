@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import {
   Animated,
-  Image,
   PanResponder,
   Pressable,
   ScrollView,
@@ -9,8 +8,6 @@ import {
   View,
   type AccessibilityActionEvent,
 } from 'react-native';
-import boltFoodLogo from '../../assets/platforms/bolt-food.png';
-import chowdeckLogo from '../../assets/platforms/chowdeck.png';
 import { usePressScale } from '../ui/press';
 import { cedis, colors, font, plural, radii, space, themedStyles } from '../ui/theme';
 import { acceptOrder, cancelOrder, type Counter } from './actions';
@@ -25,6 +22,7 @@ import {
 } from './incoming';
 import { KITCHEN_BAR_HEIGHT } from './KitchenBar';
 import { NAV_BAR_HEIGHT } from './NavBar';
+import { SourceMark } from './SourceMark';
 import { extrasText, type QueueOrder } from './queue';
 import { minutesSince } from './views';
 import { TYPE_LABELS } from './words';
@@ -112,7 +110,7 @@ function OrderCard({
   return (
     <View style={[styles.card, open && styles.cardOpen]}>
       <View style={styles.head}>
-        <SourceTile source={order.source} />
+        <SourceMark source={order.source} size={34} />
         <View style={styles.grow}>
           <Text style={styles.title}>New order</Text>
           <Text style={styles.sub} numberOfLines={1}>
@@ -233,33 +231,6 @@ function OrderCard({
     </View>
   );
 }
-
-/**
- * Bolt Food's and Chowdeck's own logos, so where an order came from reads at a glance; the online
- * store keeps its letter tile.
- */
-function SourceTile({ source }: { source: QueueOrder['source'] }) {
-  const logo = PLATFORM_LOGOS[source as keyof typeof PLATFORM_LOGOS];
-  if (logo) {
-    return (
-      <Image
-        source={logo}
-        style={styles.tile}
-        accessibilityLabel={OUTSIDE_NAMES[source as keyof typeof PLATFORM_LOGOS]}
-      />
-    );
-  }
-  return (
-    <View style={[styles.tile, styles.storeTile]}>
-      <Text style={styles.tileText}>W</Text>
-    </View>
-  );
-}
-
-const PLATFORM_LOGOS = {
-  BOLT_FOOD: boltFoodLogo,
-  CHOWDECK: chowdeckLogo,
-};
 
 function Tag({ text }: { text: string }) {
   return (
@@ -417,15 +388,6 @@ const styles = themedStyles(() => ({
     borderBottomWidth: 1,
     borderBottomColor: colors.popupLine,
   },
-  tile: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  storeTile: { backgroundColor: colors.readyBg },
-  tileText: { fontFamily: font.semibold, fontSize: 18, color: colors.readyInk },
   title: { fontFamily: font.semibold, fontSize: 17, color: colors.onPopup },
   sub: { fontFamily: font.regular, fontSize: 13, color: colors.onPopupMuted, marginTop: 1 },
   age: { fontFamily: font.mono, fontSize: 14, color: colors.onPopupMuted },

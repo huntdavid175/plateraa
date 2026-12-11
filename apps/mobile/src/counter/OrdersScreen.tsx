@@ -29,7 +29,15 @@ import {
   stillToPay,
   type OrderFilter,
 } from './views';
-import { CANCEL_REASONS, STATUS_LABELS, kindLabel, linkWords, nextStepLabel } from './words';
+import { SourceMark } from './SourceMark';
+import {
+  CANCEL_REASONS,
+  STATUS_LABELS,
+  TYPE_LABELS,
+  kindLabel,
+  linkWords,
+  nextStepLabel,
+} from './words';
 
 /** A payment link's state is always a sentence; the colour only backs it up. */
 const LINK_COLOURS = themed(() => ({
@@ -233,7 +241,7 @@ function OrderRow({
           selected && !unpaid && !refundOwed && styles.edgeBrand,
         ]}
       />
-      <Text style={styles.rowNumber}>{order.display_number}</Text>
+      <SourceMark source={order.source} size={40} />
       <View style={styles.rowBody}>
         <View style={styles.rowTop}>
           <Text style={styles.who} numberOfLines={1}>
@@ -244,7 +252,8 @@ function OrderRow({
           {order.provisional ? <Badge label="Not synced yet" tone="offline" /> : null}
         </View>
         <Text style={styles.summary} numberOfLines={1}>
-          {kindLabel(order)}
+          <Text style={styles.rowNumber}>{order.display_number}</Text>
+          {` · ${TYPE_LABELS[order.type]}`}
           {who ? ` · ${summary}` : ''}
         </Text>
       </View>
@@ -328,6 +337,7 @@ function OrderDetail({
     <View style={styles.detail}>
       <View style={styles.detailHead}>
         <View style={styles.detailTitle}>
+          <SourceMark source={order.source} size={44} />
           <Text style={styles.detailNumber}>{order.display_number}</Text>
           <Text style={styles.detailKind}>{kindLabel(order)}</Text>
           <View style={styles.grow} />
@@ -661,7 +671,7 @@ const styles = themedStyles(() => ({
   edge: { alignSelf: 'stretch', width: 4 },
   edgeRed: { backgroundColor: colors.red },
   edgeBrand: { backgroundColor: colors.brand },
-  rowNumber: { minWidth: 48, fontFamily: font.monoMedium, fontSize: 17, color: colors.ink },
+  rowNumber: { fontFamily: font.monoMedium, color: colors.ink },
   rowBody: { flex: 1, gap: 3, paddingVertical: 12 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   who: { flexShrink: 1, fontFamily: font.medium, fontSize: 15, color: colors.ink },
