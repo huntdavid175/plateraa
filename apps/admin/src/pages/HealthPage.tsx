@@ -225,7 +225,7 @@ export function HealthPage() {
           )}
         </Panel>
 
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-5">
+        <div className="grid gap-4 md:gap-6 xl:grid-cols-2">
           <Panel
             title="Sync, last 24 hours"
             description={
@@ -233,7 +233,6 @@ export function HealthPage() {
                 ? `${h.sync.applied.toLocaleString('en-GH')} changes went through, ${h.sync.rejected} refused`
                 : undefined
             }
-            className="lg:col-span-3"
           >
             <div className="border-t px-5 py-4">
               {h ? (
@@ -258,7 +257,7 @@ export function HealthPage() {
             </div>
           </Panel>
 
-          <Panel title="Tablets by last contact" className="lg:col-span-2">
+          <Panel title="Tablets by last contact" description="When each tablet was last in touch">
             <div className="border-t px-5 py-4">
               {h ? (
                 <ShareDonut
@@ -309,7 +308,7 @@ export function HealthPage() {
           </Panel>
         </div>
 
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-5">
+        <div className="grid gap-4 md:gap-6 xl:grid-cols-2">
           <Panel
             title="Payment links, last 7 days"
             description={
@@ -317,7 +316,6 @@ export function HealthPage() {
                 ? `Half of paid links are paid within ${h.links.medianMinutesToPay} minutes of being made`
                 : 'Sent, paid and failed each day'
             }
-            className="lg:col-span-3"
           >
             <div className="border-t px-5 py-4">
               {h ? (
@@ -342,11 +340,7 @@ export function HealthPage() {
               )}
             </div>
           </Panel>
-          <Panel
-            title="Payment links today"
-            description="Sent in the last 24 hours"
-            className="lg:col-span-2"
-          >
+          <Panel title="Payment links today" description="Sent in the last 24 hours">
             <div className="border-t px-5 py-4">
               {h ? (
                 <ShareDonut
@@ -368,7 +362,7 @@ export function HealthPage() {
           </Panel>
         </div>
 
-        <div className="grid items-start gap-4 md:gap-6 lg:grid-cols-3">
+        <div className="grid gap-4 md:gap-6 xl:grid-cols-3">
           <Panel
             title="Payment provider"
             description="Moolre’s calls to tell us a payment went through"
