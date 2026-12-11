@@ -25,7 +25,7 @@ import {
 } from '../src/counter/hooks';
 import { IncomingOrder } from '../src/counter/IncomingOrder';
 import { waitingToAccept } from '../src/counter/incoming';
-import { KitchenBar } from '../src/counter/KitchenBar';
+import { KitchenBar, KitchenBarSlot, useKitchenBarShown } from '../src/counter/KitchenBar';
 import { KitchenScreen } from '../src/counter/KitchenScreen';
 import { laneOf } from '../src/counter/lanes';
 import { needsChoice, type MenuItem } from '../src/counter/menu';
@@ -109,6 +109,10 @@ export default function CounterScreen() {
   );
   const now = useNow();
   const late = lateCount(cooking, now);
+  const barShown = useKitchenBarShown(
+    cooking.length + ready.length > 0,
+    lines.length > 0 || editing !== null,
+  );
 
   if (!counter || !device) return null;
 
@@ -257,7 +261,9 @@ export default function CounterScreen() {
     <View style={styles.screen}>
       {/* The kitchen at a glance, for whoever is on the till; the other tabs have the room. */}
       {tab === 'counter' && (
-        <KitchenBar cooking={cooking} ready={ready} onOrder={(order) => setQuickId(order.id)} />
+        <KitchenBarSlot shown={barShown}>
+          <KitchenBar cooking={cooking} ready={ready} onOrder={(order) => setQuickId(order.id)} />
+        </KitchenBarSlot>
       )}
       <SyncBanner offline={false} refused={false} />
 

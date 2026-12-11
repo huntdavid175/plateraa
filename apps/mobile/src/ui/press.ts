@@ -9,8 +9,11 @@ AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => {
   reduceMotion = on;
 });
 
+/** Whether the tablet asks for less motion: animations then jump straight to their end. */
+export const prefersLessMotion = () => reduceMotion;
+
 /** A strong ease-out: it moves the moment the finger lands, then settles. */
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 /**
  * Something pressable sinks a little under the finger (to 97%) and springs back on release, so

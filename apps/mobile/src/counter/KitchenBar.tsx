@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
-import { usePressScale } from '../ui/press';
+import { EASE_OUT, prefersLessMotion, usePressScale } from '../ui/press';
 import { colors, font, plural, radii, space, text, themed, themedStyles } from '../ui/theme';
 import { useNow } from './hooks';
 import { urgency } from './lanes';
@@ -35,6 +36,40 @@ const TONES = themed(() => ({
     word: colors.readyInk,
   },
 }));
+
+/**
+ * Whether the Counter tab shows the kitchen bar: only while something is cooking or ready, so an
+ * empty kitchen gives the menu the room. It only appears or goes while no order is being typed
+ * in, so the menu never slides under a finger mid-order; a payment that lands meanwhile waits
+ * until the order is charged or cleared (the Kitchen button's late count covers the wait).
+ */
+export function useKitchenBarShown(inKitchen: boolean, typing: boolean) {
+  const [shown, setShown] = useState(inKitchen);
+  useEffect(() => {
+    if (!typing) setShown(inKitchen);
+  }, [inKitchen, typing]);
+  return shown;
+}
+
+/** The bar's room on the Counter tab, opening and closing in a short slide. */
+export function KitchenBarSlot({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const height = useRef(new Animated.Value(shown ? KITCHEN_BAR_HEIGHT : 0)).current;
+  useEffect(() => {
+    const to = shown ? KITCHEN_BAR_HEIGHT : 0;
+    if (prefersLessMotion()) {
+      height.setValue(to);
+      return;
+    }
+    // Height can't run on the native driver; the bar is a single row, so this stays smooth.
+    Animated.timing(height, {
+      toValue: to,
+      duration: 200,
+      easing: EASE_OUT,
+      useNativeDriver: false,
+    }).start();
+  }, [shown, height]);
+  return <Animated.View style={[styles.slot, { height }]}>{children}</Animated.View>;
+}
 
 /** Where a finished order goes next. */
 const HANDOVER = { PICKUP: 'pickup', DINE_IN: 'table', DELIVERY: 'delivery' } as const;
@@ -185,6 +220,7 @@ const styles = themedStyles(() => ({
     borderBottomColor: colors.divider,
   },
   grow: { flex: 1 },
+  slot: { overflow: 'hidden' },
   content: { alignItems: 'center', gap: 8, paddingHorizontal: 2 },
   none: { fontFamily: font.regular, fontSize: text.small, color: colors.muted },
   card: {
