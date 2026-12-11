@@ -101,11 +101,6 @@ const LIGHT = {
   /** Accept: white words on green, in both schemes. */
   accept: '#15803D',
   acceptPressed: '#166534',
-  /** Where an order from outside came from, on a tile with its letter. Same in both schemes. */
-  boltBg: '#34D186',
-  boltInk: '#07301B',
-  chowdeckBg: '#F5A524',
-  chowdeckInk: '#3A2203',
 };
 
 export type Palette = typeof LIGHT;
@@ -166,10 +161,6 @@ const DARK: Palette = {
   onPopupMuted: '#B0B0B6',
   accept: '#15803D',
   acceptPressed: '#166534',
-  boltBg: '#34D186',
-  boltInk: '#07301B',
-  chowdeckBg: '#F5A524',
-  chowdeckInk: '#3A2203',
 };
 
 export type Scheme = 'light' | 'dark';

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   PanResponder,
   Pressable,
   ScrollView,
@@ -8,8 +9,10 @@ import {
   View,
   type AccessibilityActionEvent,
 } from 'react-native';
+import boltFoodLogo from '../../assets/platforms/bolt-food.png';
+import chowdeckLogo from '../../assets/platforms/chowdeck.png';
 import { usePressScale } from '../ui/press';
-import { cedis, colors, font, plural, radii, space, themed, themedStyles } from '../ui/theme';
+import { cedis, colors, font, plural, radii, space, themedStyles } from '../ui/theme';
 import { acceptOrder, cancelOrder, type Counter } from './actions';
 import { useNow } from './hooks';
 import {
@@ -231,21 +234,32 @@ function OrderCard({
   );
 }
 
-/** The platform's letter on its colour, so where it came from reads at a glance. */
+/**
+ * Bolt Food's and Chowdeck's own logos, so where an order came from reads at a glance; the online
+ * store keeps its letter tile.
+ */
 function SourceTile({ source }: { source: QueueOrder['source'] }) {
-  const tone = SOURCE_TONES[source as keyof typeof SOURCE_TONES] ?? SOURCE_TONES.STOREFRONT;
+  const logo = PLATFORM_LOGOS[source as keyof typeof PLATFORM_LOGOS];
+  if (logo) {
+    return (
+      <Image
+        source={logo}
+        style={styles.tile}
+        accessibilityLabel={OUTSIDE_NAMES[source as keyof typeof PLATFORM_LOGOS]}
+      />
+    );
+  }
   return (
-    <View style={[styles.tile, { backgroundColor: tone.bg }]}>
-      <Text style={[styles.tileText, { color: tone.ink }]}>{tone.letter}</Text>
+    <View style={[styles.tile, styles.storeTile]}>
+      <Text style={styles.tileText}>W</Text>
     </View>
   );
 }
 
-const SOURCE_TONES = themed(() => ({
-  BOLT_FOOD: { bg: colors.boltBg, ink: colors.boltInk, letter: 'B' },
-  CHOWDECK: { bg: colors.chowdeckBg, ink: colors.chowdeckInk, letter: 'C' },
-  STOREFRONT: { bg: colors.readyBg, ink: colors.readyInk, letter: 'W' },
-}));
+const PLATFORM_LOGOS = {
+  BOLT_FOOD: boltFoodLogo,
+  CHOWDECK: chowdeckLogo,
+};
 
 function Tag({ text }: { text: string }) {
   return (
@@ -410,7 +424,8 @@ const styles = themedStyles(() => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileText: { fontFamily: font.semibold, fontSize: 18 },
+  storeTile: { backgroundColor: colors.readyBg },
+  tileText: { fontFamily: font.semibold, fontSize: 18, color: colors.readyInk },
   title: { fontFamily: font.semibold, fontSize: 17, color: colors.onPopup },
   sub: { fontFamily: font.regular, fontSize: 13, color: colors.onPopupMuted, marginTop: 1 },
   age: { fontFamily: font.mono, fontSize: 14, color: colors.onPopupMuted },
