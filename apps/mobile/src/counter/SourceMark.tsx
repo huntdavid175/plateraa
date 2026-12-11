@@ -19,12 +19,23 @@ const NAMES: Record<OrderSource, string> = {
   CHOWDECK: 'Chowdeck',
 };
 
+/** Bolt Food, Chowdeck or the online store: an order that didn't start at the counter. */
+export const isFromElsewhere = (source: OrderSource) =>
+  source === 'BOLT_FOOD' || source === 'CHOWDECK' || source === 'STOREFRONT';
+
+/** Where an order came from, in words, for screen readers. */
+export const sourceName = (source: OrderSource) => NAMES[source];
+
+/** The icons are drawn at 22 dp; on a small mark they shrink to keep a margin round them. */
+const ICON = 22;
+
 /**
  * Where an order came from, as a square tile: Bolt Food's and Chowdeck's own logos, a globe for
  * the online store, and the Counter tab's grid for an order taken in-house.
  */
 export function SourceMark({ source, size }: { source: OrderSource; size: number }) {
-  const box = { width: size, height: size };
+  const box = { width: size, height: size, borderRadius: size < 28 ? radii.sm : radii.md };
+  const glyph = { transform: [{ scale: Math.min(1, (size * 0.6) / ICON) }] };
   const logo = LOGOS[source];
   if (logo) {
     return <Image source={logo} style={[styles.tile, box]} accessibilityLabel={NAMES[source]} />;
@@ -36,13 +47,15 @@ export function SourceMark({ source, size }: { source: OrderSource; size: number
       accessible
       accessibilityLabel={NAMES[source]}
     >
-      {web ? <OnlineIcon color={colors.webInk} /> : <CounterIcon color={colors.muted} />}
+      <View style={glyph}>
+        {web ? <OnlineIcon color={colors.webInk} /> : <CounterIcon color={colors.muted} />}
+      </View>
     </View>
   );
 }
 
 const styles = themedStyles(() => ({
-  tile: { borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  tile: { alignItems: 'center', justifyContent: 'center' },
   web: { backgroundColor: colors.webBg },
   house: { backgroundColor: colors.tile },
 }));

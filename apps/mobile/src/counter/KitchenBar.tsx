@@ -6,6 +6,7 @@ import { colors, font, plural, radii, space, text, themed, themedStyles } from '
 import { useNow } from './hooks';
 import { urgency } from './lanes';
 import type { QueueOrder } from './queue';
+import { SourceMark, isFromElsewhere, sourceName } from './SourceMark';
 import { kitchenSince, minutesSince } from './views';
 import { kindLabel } from './words';
 
@@ -68,7 +69,9 @@ function OrderCard({
     <Animated.View style={press.style}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={
+          isFromElsewhere(order.source) ? `${label}, from ${sourceName(order.source)}` : label
+        }
         onPress={onPress}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
@@ -82,6 +85,11 @@ function OrderCard({
           >
             {order.display_number}
           </Text>
+          {isFromElsewhere(order.source) && (
+            <View style={styles.badge}>
+              <SourceMark source={order.source} size={22} />
+            </View>
+          )}
         </View>
         <View style={styles.words}>
           <View style={styles.top}>
@@ -228,6 +236,15 @@ const styles = themedStyles(() => ({
     paddingHorizontal: 4,
   },
   number: { fontFamily: font.monoMedium, fontSize: 18 },
+  /** Bolt Food's, Chowdeck's or the online store's mark on the tile's corner, ringed off it. */
+  badge: {
+    position: 'absolute',
+    right: -6,
+    bottom: -6,
+    padding: 2,
+    borderRadius: radii.md,
+    backgroundColor: colors.canvas,
+  },
   words: { flex: 1, gap: 4 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { flex: 1, fontFamily: font.medium, fontSize: text.body, color: colors.ink },
