@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { MapPin, Store, UtensilsCrossed } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Alert } from '@/components/arc/alert/alert';
@@ -14,7 +15,7 @@ import {
 } from '@/components/arc/sortable-data-table/sortable-data-table';
 import { Loading, ShareDonut, TableScroll, TrendLine } from '@/components/app/admin';
 import { Cedis } from '@/components/app/bento';
-import { Panel } from '@/components/app/panel';
+import { emptyIcon, Panel, PanelEmpty } from '@/components/app/panel';
 import { api, call, type Analytics } from '@/lib/api';
 import {
   cedis,
@@ -31,7 +32,6 @@ import { cn } from '@/lib/utils';
 import { Page } from '@/ui/Page';
 
 type Row = Analytics['businesses'][number] & { growth: number };
-type Item = Analytics['topItems'][number] & { id: string };
 
 const growthOf = (b: { orders: number; previousOrders: number }) =>
   b.previousOrders === 0 ? (b.orders ? 1 : 0) : (b.orders - b.previousOrders) / b.previousOrders;
@@ -162,18 +162,90 @@ function BrixxShare({ a }: { a: Analytics | undefined }) {
   );
 }
 
-const ITEM_COLUMNS: DataColumn<Item>[] = [
-  { key: 'name', label: 'Item', sortable: true },
-  { key: 'quantity', label: 'Sold', sortable: true, numeric: true },
-  {
-    key: 'value',
-    label: 'Worth',
-    sortable: true,
-    numeric: true,
-    render: (v) => <span className="whitespace-nowrap">{wholeCedis(v as number)}</span>,
-  },
-  { key: 'businesses', label: 'Places', sortable: true, numeric: true },
-];
+const businessesWord = (n: number) => `${n} business${n === 1 ? '' : 'es'}`;
+
+type Ranked = {
+  key: string;
+  name: string;
+  /** A quiet word beside the name, such as "at 3 businesses". */
+  note?: string;
+  /** What the list is ranked by: its bar and its first figure. */
+  value: number;
+  worth: number;
+};
+
+/**
+ * A ranking, most first: each row's place, its name, how many and what they were worth, with a
+ * thin bar against the first row so the gaps read at a glance. Lighter than a table (nothing to
+ * sort when the API already sends them in order) and the same pattern as the dashboard's best
+ * sellers. A plain bar, not Arc's Progress: that one turns green when full, which reads as "done".
+ */
+function RankedList({
+  label,
+  heading,
+  unit,
+  rows,
+}: {
+  label: string;
+  /** The column words over the figures, such as "Sold". */
+  heading: string;
+  /** What the figure counts, for screen readers ("sold", "orders"). */
+  unit: string;
+  rows: Ranked[];
+}) {
+  const top = Math.max(1, ...rows.map((r) => r.value));
+  const figures = 'grid grid-cols-[3rem_5.5rem] justify-items-end gap-x-3 font-mono text-sm';
+  return (
+    <div className="border-t pt-2 pb-3">
+      <div
+        aria-hidden
+        className="flex items-center justify-between gap-4 px-5 pt-1 pb-1.5 text-xs text-muted-foreground"
+      >
+        <span className="pl-8">{label}</span>
+        <span className={cn(figures, 'font-sans text-xs')}>
+          <span>{heading}</span>
+          <span>Worth</span>
+        </span>
+      </div>
+      <ol aria-label={label} className="flex flex-col">
+        {rows.map((r, index) => (
+          <li key={r.key} className="flex flex-col gap-1.5 px-5 py-2">
+            <span className="flex items-baseline justify-between gap-4">
+              <span className="flex min-w-0 items-baseline gap-3">
+                <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                  {index + 1}
+                </span>
+                {/* The note sits beside the name, or under it on a phone. */}
+                <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+                  <span className="truncate text-sm font-medium">{r.name}</span>
+                  {r.note && (
+                    <span className="shrink-0 text-xs text-muted-foreground">{r.note}</span>
+                  )}
+                </span>
+              </span>
+              <span className={figures}>
+                <span>
+                  {count(r.value)}
+                  <span className="sr-only"> {unit},</span>
+                </span>
+                <span className="whitespace-nowrap text-muted-foreground">
+                  {wholeCedis(r.worth)}
+                </span>
+              </span>
+            </span>
+            <span className="ml-8 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <span
+                className="block h-full rounded-full bg-chart-1"
+                // At least a sliver, so the smallest still shows.
+                style={{ width: `${Math.max(2, Math.round((r.value / top) * 100))}%` }}
+              />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
@@ -304,8 +376,6 @@ export function AnalyticsPage() {
     a && a.previous.orders ? Math.round(a.previous.value / a.previous.orders) : 0;
   const busiestHour = a ? a.byHour.indexOf(Math.max(...a.byHour)) : 0;
   const busiestDay = a ? a.byWeekday.indexOf(Math.max(...a.byWeekday)) : 0;
-  const maxArea = Math.max(1, ...(a?.byArea.map((r) => r.orders) ?? [0]));
-  const maxKind = Math.max(1, ...(a?.byVendorType.map((r) => r.orders) ?? [0]));
 
   return (
     <Page
@@ -534,22 +604,28 @@ export function AnalyticsPage() {
             title="Kinds of business"
             description="Orders, and how many businesses of each kind"
           >
-            <Body>
-              {a ? (
-                <div className="flex flex-col gap-4">
-                  {a.byVendorType.map((k) => (
-                    <Progress
-                      key={k.key}
-                      label={`${vendorType(k.key)} · ${k.businesses} business${k.businesses === 1 ? '' : 'es'} · ${count(k.orders)} orders`}
-                      value={k.orders}
-                      max={maxKind}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Skeleton lines={5} />
-              )}
-            </Body>
+            {!a ? (
+              <Loading lines={5} />
+            ) : a.byVendorType.length ? (
+              <RankedList
+                label="Kind"
+                heading="Orders"
+                unit="orders"
+                rows={a.byVendorType.map((k) => ({
+                  key: k.key,
+                  name: vendorType(k.key),
+                  note: businessesWord(k.businesses),
+                  value: k.orders,
+                  worth: k.value,
+                }))}
+              />
+            ) : (
+              <PanelEmpty
+                icon={emptyIcon(Store)}
+                title="No orders in this period"
+                description="Each kind of business shows here once its orders come in."
+              />
+            )}
           </Panel>
         </div>
 
@@ -557,36 +633,50 @@ export function AnalyticsPage() {
           <Panel title="Top items" description="The ten most sold, across every business">
             {!a ? (
               <Loading lines={8} />
+            ) : a.topItems.length ? (
+              <RankedList
+                label="Item"
+                heading="Sold"
+                unit="sold"
+                rows={a.topItems.map((item) => ({
+                  key: item.name,
+                  name: item.name,
+                  note: item.businesses > 1 ? `at ${businessesWord(item.businesses)}` : undefined,
+                  value: item.quantity,
+                  worth: item.value,
+                }))}
+              />
             ) : (
-              <TableScroll>
-                <SortableDataTable
-                  rows={a.topItems.map((item) => ({ ...item, id: item.name }))}
-                  columns={ITEM_COLUMNS}
-                  rowKey="id"
-                  caption="Top items"
-                  emptyMessage="No items sold in this period."
-                  defaultSort={{ key: 'quantity', direction: 'desc' }}
-                />
-              </TableScroll>
+              <PanelEmpty
+                icon={emptyIcon(UtensilsCrossed)}
+                title="No items sold in this period"
+                description="The ten items sold most across Brixx show here."
+              />
             )}
           </Panel>
           <Panel title="Areas" description="Where the orders are, by the businesses’ areas">
-            <Body>
-              {a ? (
-                <div className="flex flex-col gap-4">
-                  {a.byArea.map((r) => (
-                    <Progress
-                      key={r.key}
-                      label={`${r.key} · ${r.businesses} business${r.businesses === 1 ? '' : 'es'} · ${count(r.orders)} orders`}
-                      value={r.orders}
-                      max={maxArea}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Skeleton lines={6} />
-              )}
-            </Body>
+            {!a ? (
+              <Loading lines={6} />
+            ) : a.byArea.length ? (
+              <RankedList
+                label="Area"
+                heading="Orders"
+                unit="orders"
+                rows={a.byArea.map((r) => ({
+                  key: r.key,
+                  name: r.key,
+                  note: businessesWord(r.businesses),
+                  value: r.orders,
+                  worth: r.value,
+                }))}
+              />
+            ) : (
+              <PanelEmpty
+                icon={emptyIcon(MapPin)}
+                title="No orders in this period"
+                description="Each area’s orders show here, from the area each business gave."
+              />
+            )}
           </Panel>
         </div>
 
