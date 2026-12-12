@@ -1,6 +1,6 @@
 import { bpsOf, pesewas, type DeliveryPlatform } from '@brixx/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
@@ -22,8 +22,10 @@ import {
   differenceWords,
   fetchAppPrices,
   fetchDeliveryApps,
+  ordersLink,
   percentText,
   platformOfSlug,
+  quietDays,
   raisedBy,
   refreshDeliveryApps,
   removeLink,
@@ -36,7 +38,7 @@ import {
 import { ago, amountText, cedis, parseAmount, shortDate } from '../lib/money';
 import { useSession } from '../lib/session';
 import { useMe } from '../shell/Shell';
-import { AppLogo, AppStatus } from './DeliveryAppsPage';
+import { AppActivity, AppLogo, AppStatus } from './DeliveryAppsPage';
 
 /** The quick raises, in percent. */
 const RAISES = [10, 15, 20, 25];
@@ -259,11 +261,24 @@ function ConnectedPanel({ app }: { app: DeliveryApp }) {
         rows={[
           ['Store', app.storeRef ?? '—'],
           ['Connected', app.connectedAt ? shortDate(app.connectedAt.slice(0, 10)) : '—'],
+          ['Orders, 7 days', app.week.orders],
           ['Last order', app.lastOrderAt ? ago(app.lastOrderAt) : 'None yet'],
         ]}
       />
-      {isOwner && (
-        <div className="border-t px-5 py-4">
+      {quietDays(app) !== null && (
+        <div className="border-t px-5 py-3">
+          <AppActivity app={app} />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4">
+        <Link
+          to={ordersLink(app.platform)}
+          className="inline-flex items-center gap-1 text-sm text-accent-strong hover:underline"
+        >
+          See its orders
+          <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
+        </Link>
+        {isOwner && (
           <ConfirmMorph
             label="Disconnect"
             tone="danger"
@@ -273,8 +288,8 @@ function ConnectedPanel({ app }: { app: DeliveryApp }) {
             doneLabel="Disconnected"
             onConfirm={() => disconnecting.mutateAsync()}
           />
-        </div>
-      )}
+        )}
+      </div>
     </Panel>
   );
 }

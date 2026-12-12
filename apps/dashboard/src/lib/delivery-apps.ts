@@ -1,6 +1,8 @@
 import { DELIVERY_PLATFORMS, type DeliveryPlatform } from '@brixx/shared';
 import { api, call } from './api';
 import { queryClient } from './query';
+import { shiftDays } from './expenses';
+import { todayHere } from './money';
 
 export const fetchDeliveryApps = () => call(api.GET('/api/delivery-apps'));
 export type DeliveryApp = Awaited<ReturnType<typeof fetchDeliveryApps>>['apps'][number];
@@ -81,4 +83,24 @@ export function percentText(bps: number): string {
     .padStart(2, '0')
     .replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : whole;
+}
+
+/** A connected app quiet this many days gets a warning: its link may be broken, or the store paused. */
+const QUIET_DAYS = 3;
+
+/**
+ * How many days a connected app has sent nothing (since its last order, or since it was
+ * connected), once that's `QUIET_DAYS` or more; otherwise null.
+ */
+export function quietDays(app: DeliveryApp, now = Date.now()): number | null {
+  const since = app.lastOrderAt ?? app.connectedAt;
+  if (app.status !== 'CONNECTED' || !since) return null;
+  const days = Math.floor((now - new Date(since).getTime()) / 86_400_000);
+  return days >= QUIET_DAYS ? days : null;
+}
+
+/** The Orders page filtered to one app over the last 7 days. */
+export function ordersLink(platform: DeliveryPlatform): string {
+  const today = todayHere();
+  return `/orders?source=${platform}&from=${shiftDays(today, -6)}&to=${today}`;
 }

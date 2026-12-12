@@ -751,7 +751,19 @@ function seed(tenant: string | null) {
         week: { orders: 0, sales: 0 },
         lastOrderAt: null,
       },
-      ...['MENUFINDER', 'RYNO'].map((platform) => ({
+      // Menufinder: connected, but quiet for 5 days, so the list warns about it.
+      {
+        platform: 'MENUFINDER',
+        status: 'CONNECTED',
+        storeRef: 'Auntie Ama Kitchen Osu',
+        requestedAt: new Date(Date.now() - 20 * 86_400_000).toISOString(),
+        connectedAt: new Date(Date.now() - 18 * 86_400_000).toISOString(),
+        commission: noCut,
+        priced: { set: 0, of: 27 },
+        week: { orders: 2, sales: 9000 },
+        lastOrderAt: new Date(Date.now() - 5 * 86_400_000 - 3_600_000).toISOString(),
+      },
+      ...['RYNO'].map((platform) => ({
         platform,
         status: 'NOT_CONNECTED',
         storeRef: null,

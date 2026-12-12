@@ -1,26 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router';
 import { Alert } from '@/components/arc/alert/alert';
 import { Badge } from '@/components/arc/badge/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { APP_INFO, fetchDeliveryApps, type DeliveryApp } from '../lib/delivery-apps';
-import { cedis, shortDate } from '../lib/money';
+import { APP_INFO, fetchDeliveryApps, quietDays, type DeliveryApp } from '../lib/delivery-apps';
+import { ago, shortDate } from '../lib/money';
 import { useSession } from '../lib/session';
-import { useMe } from '../shell/Shell';
 import { Page } from '../ui/Page';
 
 /**
- * Delivery apps (12 Dec, user request): Bolt Food, Chowdeck, Menufinder and Ryno as one ledger,
- * a row each with where it stands and its last 7 days. Each row opens the app's own page, where
- * the owner connects it and anyone who sets up the menu sets its prices.
+ * Delivery apps (12 Dec, user request): Bolt Food, Chowdeck, Menufinder and Ryno as one list, a
+ * row each with where it stands. It's a status page, not analytics (user decision, 12 Dec): a
+ * connected app shows its orders over the last 7 days and its last one, and a warning once it's
+ * been quiet for days; its sales are in Reports. Each row opens the app's own page, where the
+ * owner connects it and anyone who sets up the menu sets its prices.
  */
 export function DeliveryAppsPage() {
   const { tenantId } = useSession();
   const apps = useQuery({ queryKey: ['delivery-apps', tenantId], queryFn: fetchDeliveryApps });
-  const seesSales = useMe().capabilities.includes('reports.revenue.view');
 
   return (
     <Page
@@ -34,44 +33,26 @@ export function DeliveryAppsPage() {
       )}
       {!apps.isError && (
         <div className="flex flex-col gap-4">
-          <section
+          <ul
             aria-label="Your delivery apps"
-            className="overflow-hidden rounded-(--radius-surface) border bg-card"
+            className="flex flex-col divide-y overflow-hidden rounded-(--radius-surface) border bg-card"
           >
-            <div
-              aria-hidden
-              className={cn(
-                'hidden gap-6 border-b px-5 py-2.5 text-xs text-muted-foreground md:grid',
-                seesSales
-                  ? 'md:grid-cols-[1fr_6rem_8rem_8rem_1rem]'
-                  : 'md:grid-cols-[1fr_6rem_8rem_1rem]',
-              )}
-            >
-              <span>App</span>
-              <span className="text-right">Orders, 7 days</span>
-              {seesSales && <span className="text-right">Sales, 7 days</span>}
-              <span className="text-right">Prices</span>
-              <span />
-            </div>
-            <ul className="flex flex-col divide-y">
-              {apps.data
-                ? apps.data.apps.map((app) => (
-                    <AppRow key={app.platform} app={app} seesSales={seesSales} />
-                  ))
-                : [0, 1, 2, 3].map((n) => (
-                    <li key={n} className="flex items-center gap-4 px-5 py-4">
-                      <Skeleton className="size-12 rounded-(--radius-control)" />
-                      <div className="flex flex-col gap-2">
-                        <Skeleton className="h-4 w-28" />
-                        <Skeleton className="h-3 w-44" />
-                      </div>
-                    </li>
-                  ))}
-            </ul>
-          </section>
+            {apps.data
+              ? apps.data.apps.map((app) => <AppRow key={app.platform} app={app} />)
+              : [0, 1, 2, 3].map((n) => (
+                  <li key={n} className="flex items-center gap-4 px-5 py-4">
+                    <Skeleton className="size-12 rounded-(--radius-control)" />
+                    <div className="flex flex-col gap-2">
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-3 w-44" />
+                    </div>
+                  </li>
+                ))}
+          </ul>
           <p className="max-w-prose text-sm text-muted-foreground">
             Brixx links each app to your store for you, so you never handle its keys. Its orders
-            land on the tablet, where the counter accepts or declines them.
+            land on the tablet, where the counter accepts or declines them. What each app sells is
+            in Reports.
           </p>
         </div>
       )}
@@ -79,70 +60,61 @@ export function DeliveryAppsPage() {
   );
 }
 
-function AppRow({ app, seesSales }: { app: DeliveryApp; seesSales: boolean }) {
+function AppRow({ app }: { app: DeliveryApp }) {
   const info = APP_INFO[app.platform];
-  const quiet = app.status !== 'CONNECTED';
-  // Nothing has come from it yet: dashes, not a row of zeros.
-  const never = quiet && app.week.orders === 0;
   return (
     <li>
       <Link
         to={`/delivery-apps/${info.slug}`}
-        className={cn(
-          'group grid grid-cols-[1fr_1rem] items-center gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none',
-          seesSales
-            ? 'md:grid-cols-[1fr_6rem_8rem_8rem_1rem]'
-            : 'md:grid-cols-[1fr_6rem_8rem_1rem]',
-        )}
+        className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
       >
-        <span className="flex min-w-0 items-center gap-4">
-          <AppLogo platform={app.platform} />
-          <span className="flex min-w-0 flex-col gap-1">
-            <span className="font-medium">{info.name}</span>
-            <AppStatus app={app} />
-          </span>
+        <AppLogo platform={app.platform} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-medium">{info.name}</span>
+          <AppStatus app={app} />
+          <AppActivity app={app} />
         </span>
-        <Figure label="Orders, 7 days" quiet={quiet}>
-          {never ? '—' : app.week.orders}
-        </Figure>
-        {seesSales && (
-          <Figure label="Sales, 7 days" quiet={quiet}>
-            {never ? '—' : cedis(app.week.sales ?? 0)}
-          </Figure>
-        )}
-        <Figure label="Prices" quiet={!app.priced.set}>
-          {app.priced.set ? `${app.priced.set} of ${app.priced.of} set` : 'Menu prices'}
-        </Figure>
+        <span
+          className={cn(
+            'hidden shrink-0 text-sm md:block',
+            app.priced.set ? 'text-foreground' : 'text-muted-foreground',
+          )}
+        >
+          {app.priced.set ? `${app.priced.set} of ${app.priced.of} prices set` : 'Menu prices'}
+        </span>
         <ChevronRight
           size={16}
           strokeWidth={1.75}
           aria-hidden
-          className="text-muted-foreground transition-transform group-hover:translate-x-0.5 max-md:col-start-2 max-md:row-start-1"
+          className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
         />
       </Link>
     </li>
   );
 }
 
-/** A figure in its column on a laptop; on a phone the columns fold away. */
-function Figure({
-  label,
-  quiet,
-  children,
-}: {
-  label: string;
-  quiet: boolean;
-  children: ReactNode;
-}) {
+/**
+ * A connected app's last 7 days in a line, or a warning once nothing has come from it for days
+ * (its link may be broken, or the store paused on the app). Nothing for an app not connected.
+ */
+export function AppActivity({ app }: { app: DeliveryApp }) {
+  if (app.status !== 'CONNECTED') return null;
+  const quiet = quietDays(app);
+  const { name } = APP_INFO[app.platform];
+  if (quiet !== null) {
+    return (
+      <span className="flex items-start gap-1.5 text-sm text-warning">
+        <TriangleAlert size={14} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
+        <span>
+          No orders for {quiet} days. Check your store is open on {name}.
+        </span>
+      </span>
+    );
+  }
+  const orders = app.week.orders === 1 ? '1 order' : `${app.week.orders} orders`;
   return (
-    <span
-      className={cn(
-        'hidden text-right font-mono text-sm md:block',
-        quiet && 'text-muted-foreground',
-      )}
-    >
-      <span className="sr-only">{label}: </span>
-      {children}
+    <span className="text-sm text-muted-foreground">
+      {app.lastOrderAt ? `${orders} in 7 days · last ${ago(app.lastOrderAt)}` : 'No orders yet'}
     </span>
   );
 }
