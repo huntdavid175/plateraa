@@ -725,6 +725,83 @@ function seed(tenant: string | null) {
     coverUrl: null,
     logoUrl: null,
   });
+  // Delivery apps: Bolt Food connected, Chowdeck asked for, the other two not yet.
+  const noCut = { rateBps: null, flatAmount: null };
+  queryClient.setQueryData(['delivery-apps', tenant], {
+    apps: [
+      {
+        platform: 'BOLT_FOOD',
+        status: 'CONNECTED',
+        storeRef: 'Auntie Ama’s Kitchen, Osu',
+        requestedAt: `${daysAgo(9)}T10:00:00Z`,
+        connectedAt: `${daysAgo(7)}T15:30:00Z`,
+        commission: { rateBps: 1500, flatAmount: 200 },
+        priced: { set: 9, of: 11 },
+        week: { orders: 38, sales: 241_500 },
+        lastOrderAt: new Date(Date.now() - 42 * 60_000).toISOString(),
+      },
+      {
+        platform: 'CHOWDECK',
+        status: 'REQUESTED',
+        storeRef: 'Auntie Ama Kitchen',
+        requestedAt: `${daysAgo(1)}T09:12:00Z`,
+        connectedAt: null,
+        commission: noCut,
+        priced: { set: 0, of: 11 },
+        week: { orders: 0, sales: 0 },
+        lastOrderAt: null,
+      },
+      ...['MENUFINDER', 'RYNO'].map((platform) => ({
+        platform,
+        status: 'NOT_CONNECTED',
+        storeRef: null,
+        requestedAt: null,
+        connectedAt: null,
+        commission: noCut,
+        priced: { set: 0, of: 11 },
+        week: { orders: 0, sales: 0 },
+        lastOrderAt: null,
+      })),
+    ],
+  });
+  type AppLine = {
+    itemId: string;
+    itemName: string;
+    categoryId: string;
+    categoryName: string | null;
+    variantId: string | null;
+    sizeName: string | null;
+    menuPrice: number;
+  };
+  const appLines = MENU.items.flatMap((item): AppLine[] => {
+    const category = MENU.categories.find((each) => each.id === item.categoryId);
+    const base = {
+      itemId: item.id,
+      itemName: item.name,
+      categoryId: item.categoryId,
+      categoryName: category?.name ?? null,
+    };
+    const sizes = item.variants as { id: string; name: string; price: number }[];
+    return sizes.length
+      ? sizes.map((variant) => ({
+          ...base,
+          variantId: variant.id,
+          sizeName: variant.name,
+          menuPrice: variant.price,
+        }))
+      : [{ ...base, variantId: null, sizeName: null, menuPrice: item.price }];
+  });
+  for (const platform of ['BOLT_FOOD', 'CHOWDECK', 'MENUFINDER', 'RYNO']) {
+    queryClient.setQueryData(['delivery-app-prices', tenant, platform], {
+      lines: appLines.map((line, index) => ({
+        ...line,
+        appPrice:
+          platform === 'BOLT_FOOD' && index < 9
+            ? Math.ceil((line.menuPrice * 115) / 5000) * 50
+            : null,
+      })),
+    });
+  }
   queryClient.setQueryData(
     ['stock', tenant],
     [

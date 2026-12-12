@@ -16,7 +16,9 @@
     "photos:check": "tsc -p tsconfig.build.json && node dist/scripts/check-photos.js",
     "admin:requests": "tsc -p tsconfig.build.json && node dist/scripts/business-requests.js list",
     "admin:approve": "tsc -p tsconfig.build.json && node dist/scripts/business-requests.js approve",
-    "admin:grant": "tsc -p tsconfig.build.json && node dist/scripts/team-grant.js"
+    "admin:grant": "tsc -p tsconfig.build.json && node dist/scripts/team-grant.js",
+    "admin:delivery-apps": "tsc -p tsconfig.build.json && node dist/scripts/delivery-apps.js list",
+    "admin:connect-app": "tsc -p tsconfig.build.json && node dist/scripts/delivery-apps.js connect"
   },
   "dependencies": {
     "@nestjs/common": "11.2.3",

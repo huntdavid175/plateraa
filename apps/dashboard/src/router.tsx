@@ -52,6 +52,14 @@ const SCREENS: RouteObject[] = [
     path: 'store',
     lazy: later(async () => (await import('./pages/OnlineStorePage')).OnlineStorePage),
   },
+  {
+    path: 'delivery-apps',
+    lazy: later(async () => (await import('./pages/DeliveryAppsPage')).DeliveryAppsPage),
+  },
+  {
+    path: 'delivery-apps/:app',
+    lazy: later(async () => (await import('./pages/DeliveryAppPage')).DeliveryAppPage),
+  },
   { path: 'staff', lazy: later(async () => (await import('./pages/StaffPage')).StaffPage) },
   { path: 'refunds', lazy: later(async () => (await import('./pages/RefundsPage')).RefundsPage) },
   { path: 'reports', lazy: later(async () => (await import('./pages/ReportsPage')).ReportsPage) },

@@ -628,6 +628,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/delivery-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DeliveryAppsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/delivery-apps/{platform}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DeliveryAppsController_requestLink"];
+        post?: never;
+        delete: operations["DeliveryAppsController_removeLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/delivery-apps/{platform}/commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DeliveryAppsController_commission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/delivery-apps/{platform}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DeliveryAppsController_prices"];
+        put: operations["DeliveryAppsController_savePrices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -2243,6 +2307,8 @@ export interface components {
                 channelPrices: {
                     BOLT_FOOD: number | null;
                     CHOWDECK: number | null;
+                    MENUFINDER: number | null;
+                    RYNO: number | null;
                 };
                 variants: {
                     id: string;
@@ -2252,6 +2318,8 @@ export interface components {
                     channelPrices: {
                         BOLT_FOOD: number | null;
                         CHOWDECK: number | null;
+                        MENUFINDER: number | null;
+                        RYNO: number | null;
                     };
                 }[];
                 groups: {
@@ -2289,6 +2357,8 @@ export interface components {
                 channelPrices: {
                     BOLT_FOOD?: number | null;
                     CHOWDECK?: number | null;
+                    MENUFINDER?: number | null;
+                    RYNO?: number | null;
                 };
             }[];
             groups: {
@@ -2309,6 +2379,8 @@ export interface components {
             channelPrices: {
                 BOLT_FOOD?: number | null;
                 CHOWDECK?: number | null;
+                MENUFINDER?: number | null;
+                RYNO?: number | null;
             };
         };
         SavedDto_Output: {
@@ -2340,6 +2412,8 @@ export interface components {
                             channelPrices: {
                                 BOLT_FOOD?: number | null;
                                 CHOWDECK?: number | null;
+                                MENUFINDER?: number | null;
+                                RYNO?: number | null;
                             };
                         }[];
                         groups: {
@@ -2360,6 +2434,8 @@ export interface components {
                         channelPrices: {
                             BOLT_FOOD?: number | null;
                             CHOWDECK?: number | null;
+                            MENUFINDER?: number | null;
+                            RYNO?: number | null;
                         };
                     };
                 }[];
@@ -2398,6 +2474,59 @@ export interface components {
         };
         PhotoDto_Output: {
             url: string;
+        };
+        DeliveryAppsDto_Output: {
+            apps: {
+                /** @enum {string} */
+                platform: "BOLT_FOOD" | "CHOWDECK" | "MENUFINDER" | "RYNO";
+                /** @enum {string} */
+                status: "NOT_CONNECTED" | "REQUESTED" | "CONNECTED";
+                storeRef: string | null;
+                /** Format: date-time */
+                requestedAt: string | null;
+                /** Format: date-time */
+                connectedAt: string | null;
+                commission: {
+                    rateBps: number | null;
+                    flatAmount: number | null;
+                };
+                priced: {
+                    set: number;
+                    of: number;
+                };
+                week: {
+                    orders: number;
+                    sales: number | null;
+                };
+                /** Format: date-time */
+                lastOrderAt: string | null;
+            }[];
+        };
+        RequestLinkDto: {
+            storeRef: string;
+        };
+        CommissionDto: {
+            rateBps: number | null;
+            flatAmount: number | null;
+        };
+        AppPricesDto_Output: {
+            lines: {
+                itemId: string;
+                variantId: string | null;
+                itemName: string;
+                sizeName: string | null;
+                categoryId: string | null;
+                categoryName: string | null;
+                menuPrice: number;
+                appPrice: number | null;
+            }[];
+        };
+        SavePricesDto: {
+            prices: {
+                itemId: string;
+                variantId: string | null;
+                price: number | null;
+            }[];
         };
         SettingsDto_Output: {
             business: {
@@ -4316,6 +4445,134 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeliveryAppsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryAppsDto_Output"];
+                };
+            };
+        };
+    };
+    DeliveryAppsController_requestLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestLinkDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeliveryAppsController_removeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeliveryAppsController_commission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeliveryAppsController_prices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppPricesDto_Output"];
+                };
+            };
+        };
+    };
+    DeliveryAppsController_savePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePricesDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

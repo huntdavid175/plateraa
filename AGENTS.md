@@ -32,6 +32,7 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
   - The rest of Phase 2 (12 Sep): "not synced yet" labels, refund owed, and the restyled screens.
 - **Done (13 Sep, tablet):** Dine-in / Pickup / Delivery, dark mode, Remove on each order line, the item sheet for any item with extras, and screens clear of the status bar. All tried on the tablet and working.
 - **Done (10–11 Dec, tablet; plan.md R4):** a card to accept or decline each new order from a delivery app (Bolt Food, Chowdeck, Menufinder, Ryno) or the online store, with a prep time; each delivery app's own logo wherever an order shows; the kitchen bar only on the Counter tab and only while the kitchen has orders; the connection and a late-orders count in the nav bar. Pretend orders come from `simulate:platform-order` (see `apps/api/AGENTS.md`). Tried on the tablet on 11 Dec.
+- **Done (12 Dec, dashboard; plan.md R4):** the Delivery apps page: a row per app with where it stands and its week, and each app's page with the connection (asked for by the owner, marked connected by Brixx with `admin:connect-app`), its cut and its prices line by line (migration 0022). See `apps/dashboard/AGENTS.md` and `apps/api/AGENTS.md`.
 - **The online store (13 Sep, plan.md §4.0),** moved up to before the pilot:
   - the data and public API (`apps/api/src/storefront`), online orders on the tablet (numbered W1, W2, …, counted on the nav bar’s Orders button), and the dashboard's Online store page (its own sidebar entry since 14 Sep; it was in Settings);
   - the storefront pages to the user's Figma Make design (`apps/storefront`), live on Vercel at `https://brixxstorefront.vercel.app`, with `STOREFRONT_URL` on Render pointing there;
@@ -70,7 +71,7 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
   - The dashboard's look, built from shadcn and Arc components (27 Oct, user decision, after trying a separate look first).
   - `pnpm --filter @brixx/admin dev` on http://localhost:5174 (`?preview` for sample data, no login). Deployed at `https://brixxsuperadmin.vercel.app`.
   - The first Admin is stackavenue@gmail.com (Fawaz Dogbe), on `dev` only so far.
-- **Next toward R1a** (`plan.md` Phase 4): a performance check on a 2–3 GB budget tablet, the APK size, the R1a definition of done, and moving Render to the `production` branch before installing at the first vendors. On `production`, the admin console needs migration 0016 (`db:migrate:production`) and its first Admin again (`admin:grant <email> ADMIN "Name" --production`).
+- **Next toward R1a** (`plan.md` Phase 4): a performance check on a 2–3 GB budget tablet, the APK size, the R1a definition of done, and moving Render to the `production` branch before installing at the first vendors. On `production`, every migration through 0022 (`db:migrate:production`; the admin console needs 0016) and its first Admin again (`admin:grant <email> ADMIN "Name" --production`).
 - Founder tasks (Moolre, lawyer, printers, domain, Play Console) are Phase 0 in `plan.md`.
 
 ## Working with the user
@@ -81,7 +82,8 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
   - **Payment links are in the pilot** (§2.5), if Moolre API access arrives by Thu 24 Sep.
   - **Every order is Dine-in, Pickup or Delivery** (13 Sep), typed in at the counter, a phone call's too. Any order pays cash or by payment link; a link needs the customer's number, and so does a delivery. Dine-in shows only where the owner switches it on in the dashboard.
   - **The storefront comes before the pilot** (13 Sep; plan.md §4.0): customers pay online through the vendor's own Moolre account, or cash on pickup where the vendor switches it on; the owner or a manager chooses whether paid online orders go straight to the kitchen or wait for Accept; item photos from the start; the pages follow the user's Figma Make design. The paid plan stays in R2.
-  - **Bolt Food and Chowdeck aren't typed in by hand** (13 Sep), nor Menufinder and Ryno, two more delivery apps added on 11 Dec (`DELIVERY_PLATFORMS` in `@brixx/shared`). Their orders come once their APIs are connected. Until then the tablet doesn't offer them, and the dashboard hides their prices and commissions (kept on the server).
+  - **Bolt Food and Chowdeck aren't typed in by hand** (13 Sep), nor Menufinder and Ryno, two more delivery apps added on 11 Dec (`DELIVERY_PLATFORMS` in `@brixx/shared`). Their orders come once their APIs are connected, so the tablet doesn't offer them.
+  - **Delivery apps are connected on the dashboard, not the tablet** (12 Dec), on their own page under Sales, with each app's cut and prices. The owner asks with the store's name or ID on the app, and Brixx links it on the app's side, so vendors never handle an app's keys.
   - 6-digit PINs for everyone. The offline PIN check is not tied to the Android Keystore.
   - **The tablet can't refund, pay out or discount.** Managers do those on the dashboard:
     - anyone on the tablet can cancel a paid order, which then shows "refund owed";

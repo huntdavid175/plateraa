@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { ConfigModule } from './config/config.module';
 import { CustomersModule } from './customers/customers.module';
 import { DatabaseModule } from './database/database.module';
+import { DeliveryAppsModule } from './delivery-apps/delivery-apps.module';
 import { HealthController } from './health/health.controller';
 import { ExpensesModule } from './expenses/expenses.module';
 import { IdentityModule } from './identity/identity.module';
@@ -34,6 +35,7 @@ import { SyncModule } from './sync/sync.module';
     ReportsModule,
     ManagerModule,
     MenuModule,
+    DeliveryAppsModule,
     SettingsModule,
     ExpensesModule,
     StorefrontModule,

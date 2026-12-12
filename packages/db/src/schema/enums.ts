@@ -4,6 +4,7 @@ import {
   APPROVAL_STATUSES,
   ARRIVAL_METHODS,
   CASH_MOVEMENT_TYPES,
+  DELIVERY_APP_STATUSES,
   DELIVERY_FEE_COLLECTORS,
   EXPENSE_CATEGORIES,
   EXPENSE_METHODS,
@@ -28,6 +29,7 @@ export const vendorType = pgEnum('vendor_type', VENDOR_TYPES);
 export const staffRole = pgEnum('staff_role', ROLES);
 export const station = pgEnum('station', STATIONS);
 export const orderSource = pgEnum('order_source', ORDER_SOURCES);
+export const deliveryAppStatus = pgEnum('delivery_app_status', DELIVERY_APP_STATUSES);
 export const arrivalMethod = pgEnum('arrival_method', ARRIVAL_METHODS);
 export const orderType = pgEnum('order_type', ORDER_TYPES);
 export const orderStatus = pgEnum('order_status', ORDER_STATUSES);

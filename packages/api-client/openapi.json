@@ -1789,6 +1789,205 @@
         ]
       }
     },
+    "/api/delivery-apps": {
+      "get": {
+        "operationId": "DeliveryAppsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryAppsDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "DeliveryApps"
+        ]
+      }
+    },
+    "/api/delivery-apps/{platform}/link": {
+      "put": {
+        "operationId": "DeliveryAppsController_requestLink",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "DeliveryApps"
+        ]
+      },
+      "delete": {
+        "operationId": "DeliveryAppsController_removeLink",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "DeliveryApps"
+        ]
+      }
+    },
+    "/api/delivery-apps/{platform}/commission": {
+      "put": {
+        "operationId": "DeliveryAppsController_commission",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommissionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "DeliveryApps"
+        ]
+      }
+    },
+    "/api/delivery-apps/{platform}/prices": {
+      "get": {
+        "operationId": "DeliveryAppsController_prices",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPricesDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "DeliveryApps"
+        ]
+      },
+      "put": {
+        "operationId": "DeliveryAppsController_savePrices",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePricesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "DeliveryApps"
+        ]
+      }
+    },
     "/api/settings": {
       "get": {
         "operationId": "SettingsController_get",
@@ -8214,11 +8413,25 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "nullable": true
+                    },
+                    "MENUFINDER": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    },
+                    "RYNO": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
                     }
                   },
                   "required": [
                     "BOLT_FOOD",
-                    "CHOWDECK"
+                    "CHOWDECK",
+                    "MENUFINDER",
+                    "RYNO"
                   ],
                   "additionalProperties": false
                 },
@@ -8258,11 +8471,25 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
                             "nullable": true
+                          },
+                          "MENUFINDER": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "nullable": true
+                          },
+                          "RYNO": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "nullable": true
                           }
                         },
                         "required": [
                           "BOLT_FOOD",
-                          "CHOWDECK"
+                          "CHOWDECK",
+                          "MENUFINDER",
+                          "RYNO"
                         ],
                         "additionalProperties": false
                       }
@@ -8458,6 +8685,18 @@
                       "minimum": 0,
                       "maximum": 100000000,
                       "nullable": true
+                    },
+                    "MENUFINDER": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000000,
+                      "nullable": true
+                    },
+                    "RYNO": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000000,
+                      "nullable": true
                     }
                   }
                 }
@@ -8550,6 +8789,18 @@
                 "nullable": true
               },
               "CHOWDECK": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000,
+                "nullable": true
+              },
+              "MENUFINDER": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000,
+                "nullable": true
+              },
+              "RYNO": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 100000000,
@@ -8690,6 +8941,18 @@
                                       "minimum": 0,
                                       "maximum": 100000000,
                                       "nullable": true
+                                    },
+                                    "MENUFINDER": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100000000,
+                                      "nullable": true
+                                    },
+                                    "RYNO": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100000000,
+                                      "nullable": true
                                     }
                                   }
                                 }
@@ -8782,6 +9045,18 @@
                                 "nullable": true
                               },
                               "CHOWDECK": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000000,
+                                "nullable": true
+                              },
+                              "MENUFINDER": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000000,
+                                "nullable": true
+                              },
+                              "RYNO": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 100000000,
@@ -8962,6 +9237,279 @@
           "url"
         ],
         "additionalProperties": false
+      },
+      "DeliveryAppsDto_Output": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "BOLT_FOOD",
+                    "CHOWDECK",
+                    "MENUFINDER",
+                    "RYNO"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "NOT_CONNECTED",
+                    "REQUESTED",
+                    "CONNECTED"
+                  ]
+                },
+                "storeRef": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "connectedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "commission": {
+                  "type": "object",
+                  "properties": {
+                    "rateBps": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000,
+                      "nullable": true
+                    },
+                    "flatAmount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000000,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "rateBps",
+                    "flatAmount"
+                  ],
+                  "additionalProperties": false
+                },
+                "priced": {
+                  "type": "object",
+                  "properties": {
+                    "set": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "of": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "set",
+                    "of"
+                  ],
+                  "additionalProperties": false
+                },
+                "week": {
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sales": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "orders",
+                    "sales"
+                  ],
+                  "additionalProperties": false
+                },
+                "lastOrderAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "platform",
+                "status",
+                "storeRef",
+                "requestedAt",
+                "connectedAt",
+                "commission",
+                "priced",
+                "week",
+                "lastOrderAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "additionalProperties": false
+      },
+      "RequestLinkDto": {
+        "type": "object",
+        "properties": {
+          "storeRef": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "storeRef"
+        ]
+      },
+      "CommissionDto": {
+        "type": "object",
+        "properties": {
+          "rateBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "nullable": true
+          },
+          "flatAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000,
+            "nullable": true
+          }
+        },
+        "required": [
+          "rateBps",
+          "flatAmount"
+        ]
+      },
+      "AppPricesDto_Output": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string"
+                },
+                "variantId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "itemName": {
+                  "type": "string"
+                },
+                "sizeName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "categoryId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "categoryName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "menuPrice": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "appPrice": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "itemId",
+                "variantId",
+                "itemName",
+                "sizeName",
+                "categoryId",
+                "categoryName",
+                "menuPrice",
+                "appPrice"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "SavePricesDto": {
+        "type": "object",
+        "properties": {
+          "prices": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string"
+                },
+                "variantId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "itemId",
+                "variantId",
+                "price"
+              ]
+            }
+          }
+        },
+        "required": [
+          "prices"
+        ]
       },
       "SettingsDto_Output": {
         "type": "object",

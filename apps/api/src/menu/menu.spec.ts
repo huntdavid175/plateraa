@@ -96,7 +96,7 @@ describe.skipIf(!hasDatabase())('menu setup (against Neon)', () => {
           expect.objectContaining({
             id: ids.regular,
             price: 4500,
-            channelPrices: { BOLT_FOOD: 5000, CHOWDECK: null },
+            channelPrices: { BOLT_FOOD: 5000, CHOWDECK: null, MENUFINDER: null, RYNO: null },
           }),
           expect.objectContaining({ id: ids.large, price: 6000 }),
         ],

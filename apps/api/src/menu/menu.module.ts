@@ -33,7 +33,13 @@ import {
   withTenant,
   type Tx,
 } from '@brixx/db';
-import { STATIONS, pesewas, type Pesewas } from '@brixx/shared';
+import {
+  DELIVERY_PLATFORMS,
+  STATIONS,
+  pesewas,
+  type DeliveryPlatform,
+  type Pesewas,
+} from '@brixx/shared';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { createZodDto } from 'nestjs-zod';
 import { ulid } from 'ulid';
@@ -48,14 +54,20 @@ import { PhotosModule } from '../photos/photos';
 import { businessToday } from '../reports/business-day';
 import { ZonesController, ZonesService } from './zones';
 
-/** The delivery platforms an item can have its own price on. */
-const CHANNELS = ['BOLT_FOOD', 'CHOWDECK'] as const;
-type Channel = (typeof CHANNELS)[number];
+/** The delivery apps an item can have its own price on. */
+const CHANNELS = DELIVERY_PLATFORMS;
+type Channel = DeliveryPlatform;
 
 const price = z.number().int().min(0).max(100_000_000);
 const optionalPrice = price.nullable().optional();
+/** A price per app; an app left out keeps the price it has, and null clears it. */
 const channelPricesInput = z
-  .object({ BOLT_FOOD: optionalPrice, CHOWDECK: optionalPrice })
+  .object({
+    BOLT_FOOD: optionalPrice,
+    CHOWDECK: optionalPrice,
+    MENUFINDER: optionalPrice,
+    RYNO: optionalPrice,
+  })
   .default({});
 
 class SaveItemDto extends createZodDto(
@@ -121,6 +133,8 @@ const money = z.number().int();
 const channelPricesOutput = z.object({
   BOLT_FOOD: money.nullable(),
   CHOWDECK: money.nullable(),
+  MENUFINDER: money.nullable(),
+  RYNO: money.nullable(),
 });
 
 class MenuDto extends createZodDto(
@@ -263,7 +277,12 @@ export class MenuService {
           channelRows.find(
             (row) => row.itemId === itemId && row.variantId === variantId && row.source === source,
           )?.price ?? null;
-        return { BOLT_FOOD: priceOn('BOLT_FOOD'), CHOWDECK: priceOn('CHOWDECK') };
+        return {
+          BOLT_FOOD: priceOn('BOLT_FOOD'),
+          CHOWDECK: priceOn('CHOWDECK'),
+          MENUFINDER: priceOn('MENUFINDER'),
+          RYNO: priceOn('RYNO'),
+        };
       };
 
       return {
@@ -500,17 +519,19 @@ export class MenuService {
   }
 
   /**
-   * Bolt Food and Chowdeck prices for the item, or for each size. Blank means the menu price.
-   * Rows are updated or soft-deleted rather than replaced, so every change reaches the tablets.
+   * Delivery app prices for the item, or for each size. Blank means the menu price. An app the
+   * input leaves out keeps its prices (the Delivery apps page sets them too). Rows are updated or
+   * soft-deleted rather than replaced, so every change reaches the tablets.
    */
   private async saveChannelPrices(tx: Tx, tenantId: string, itemId: string, input: SaveItemInput) {
-    const wanted = [
+    const lines: { variantId: string | null; prices: SaveItemInput['channelPrices'] }[] = [
       ...(input.variants.length ? [] : [{ variantId: null, prices: input.channelPrices }]),
       ...input.variants.map((variant) => ({
         variantId: variant.id,
         prices: variant.channelPrices,
       })),
-    ].flatMap(({ variantId, prices }) =>
+    ];
+    const wanted = lines.flatMap(({ variantId, prices }) =>
       CHANNELS.flatMap((source) => {
         const channelPrice = prices[source];
         return channelPrice === null || channelPrice === undefined
@@ -536,7 +557,15 @@ export class MenuService {
           .where(eq(itemChannelPrices.id, found.id));
       }
     }
-    for (const gone of live.filter((existing) => !wanted.some((row) => same(existing, row)))) {
+    // A line still on the item whose input left this app out keeps its price.
+    const kept = (row: (typeof live)[number]) =>
+      lines.some(
+        (line) =>
+          line.variantId === row.variantId && line.prices[row.source as Channel] === undefined,
+      );
+    for (const gone of live.filter(
+      (existing) => !wanted.some((row) => same(existing, row)) && !kept(existing),
+    )) {
       await tx
         .update(itemChannelPrices)
         .set({ deletedAt: new Date() })

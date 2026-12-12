@@ -15,7 +15,9 @@ Neon Postgres 18.6 (AWS eu-central-1), drizzle-orm 0.45.2 with `casing: 'snake_c
 - `0016_platform_admin` (27 Oct): `platform_staff` (a login's Brixx role, Admin or Customer service; not tenant-scoped, like the Better Auth tables), `business_notes` (the team's notes on a business, RLS like any tenant table), `tenant_status` gains `DECLINED`, and `tenants` gets `status_reason` and `status_changed_at`.
 - `0017_store_visits` (28 Nov): `store_visits` (one row per visit to an online store, with its source; server only, no `sync_xid`) and `orders.visit_id`, the visit an online order came from (no foreign key; left out of the sync pull).
 - `0018_old_gressill` (1 Dec): `modifiers.cost_price`, what an extra costs to make (nullable; left out of the sync pull, like the items' cost prices). Each order line's `modifiers` JSON keeps it as `unitCost` when sold.
-- `migrations/`: `0000`–`0018`. `production` gets them all with `db:migrate:production` when it's set up for the pilot.
+- `0019_order_prep_minutes` (10 Dec): `orders.prep_minutes`, the prep time chosen when an order from outside is accepted. `0020_menufinder` and `0021_ryno` (11 Dec): two more `order_source` values.
+- `0022_delivery_apps` (12 Dec): `delivery_app_links`, a business's link with each delivery app (the store's name or ID on it, `REQUESTED` until Brixx marks it `CONNECTED`; enum `delivery_app_status`). Server only, no `sync_xid`.
+- `migrations/`: `0000`–`0022`. `production` gets them all with `db:migrate:production` when it's set up for the pilot.
 - `0011_dine_in` (13 Sep): order types are `DINE_IN` / `PICKUP` / `DELIVERY` (walk-ins became pickups), and `tenant_settings.offers_dine_in`, on for chop bars, fast food places and cafés (`DINE_IN_VENDOR_TYPES` in `@brixx/shared`).
 - `daily_reports` (0009) keeps finished days' report figures. It's server only: no `sync_xid`, never pulled. `expenses` has a `sync_xid` although it never syncs, so the kept reports can tell a day's money out has changed.
 

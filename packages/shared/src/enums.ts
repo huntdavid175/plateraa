@@ -60,6 +60,14 @@ export type DeliveryPlatform = (typeof DELIVERY_PLATFORMS)[number];
 export const isDeliveryPlatform = (source: OrderSource): source is DeliveryPlatform =>
   (DELIVERY_PLATFORMS as readonly OrderSource[]).includes(source);
 
+/**
+ * Where a business stands with one delivery app (12 Dec): it asked Brixx to connect it, then
+ * Brixx linked its store on the app's side and the app's orders reach the tablet. No row is "not
+ * connected".
+ */
+export const DELIVERY_APP_STATUSES = ['REQUESTED', 'CONNECTED'] as const;
+export type DeliveryAppStatus = (typeof DELIVERY_APP_STATUSES)[number];
+
 export const STATIONS = ['KITCHEN', 'DRINKS'] as const;
 export type Station = (typeof STATIONS)[number];
 

@@ -4,6 +4,7 @@ export * from './auth.js';
 export * from './cash.js';
 export * from './catalog.js';
 export * from './customers.js';
+export * from './delivery-apps.js';
 export * from './enums.js';
 export * from './expenses.js';
 export * from './identity.js';

@@ -1,5 +1,6 @@
 import type { Capability } from '@brixx/shared';
 import {
+  Bike,
   BookOpenText,
   ChartColumn,
   Coins,
@@ -87,6 +88,13 @@ const NAV: NavGroup[] = [
         short: 'Store',
         Icon: Store,
         needs: 'storefront.manage',
+      },
+      {
+        to: '/delivery-apps',
+        label: 'Delivery apps',
+        short: 'Apps',
+        Icon: Bike,
+        needs: 'catalog.manage',
       },
     ],
   },
