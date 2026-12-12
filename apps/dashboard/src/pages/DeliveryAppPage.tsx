@@ -1,6 +1,6 @@
 import { bpsOf, pesewas, type DeliveryPlatform } from '@brixx/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
@@ -9,7 +9,9 @@ import { Button } from '@/components/arc/button/button';
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
 import { Input } from '@/components/arc/input/input';
-import { MoneyField, PlainField } from '@/components/app/money-field';
+import { NumberField } from '@/components/arc/number-field/number-field';
+import { Stepper } from '@/components/arc/stepper/stepper';
+import { CediInput, MoneyField } from '@/components/app/money-field';
 import { Panel } from '@/components/app/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -18,7 +20,6 @@ import {
   differenceWords,
   fetchAppPrices,
   fetchDeliveryApps,
-  parsePercent,
   percentText,
   platformOfSlug,
   raisedBy,
@@ -63,11 +64,11 @@ export function DeliveryAppPage() {
       </Link>
       <header className="flex items-center gap-4">
         <AppLogo platform={platform} size="lg" />
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <h1 className="font-heading text-2xl font-medium tracking-[-0.03em] md:text-3xl">
             {name}
           </h1>
-          {app ? <AppStatus app={app} /> : <Skeleton className="h-4 w-40" />}
+          {app ? <AppStatus app={app} size="md" /> : <Skeleton className="h-6 w-40" />}
         </div>
       </header>
 
@@ -143,25 +144,33 @@ function ConnectionPanel({ app }: { app: DeliveryApp }) {
       title="Connection"
       description={`Brixx links your store on ${name} for you, so you never handle its keys.`}
     >
-      <Steps
-        steps={[
-          {
-            title: requested ? 'You asked Brixx to connect it' : 'You ask Brixx to connect it',
-            detail: requested && app.requestedAt ? shortDate(app.requestedAt.slice(0, 10)) : null,
-            state: requested ? 'done' : 'current',
-          },
-          {
-            title: `Brixx links your store on ${name}`,
-            detail: requested ? 'We may call you to check the store is yours.' : null,
-            state: requested ? 'current' : 'next',
-          },
-          {
-            title: 'Orders arrive on your tablet',
-            detail: 'The counter accepts or declines each one.',
-            state: 'next',
-          },
-        ]}
-      />
+      <div className="px-5 pb-5">
+        <Stepper
+          orientation="vertical"
+          label={`Connecting ${name}`}
+          current={requested ? 1 : 0}
+          steps={[
+            {
+              id: 'ask',
+              label: 'Ask Brixx to connect it',
+              description:
+                requested && app.requestedAt
+                  ? `Asked ${shortDate(app.requestedAt.slice(0, 10))}`
+                  : `With your store’s name or ID on ${name}.`,
+            },
+            {
+              id: 'link',
+              label: `Brixx links your store on ${name}`,
+              description: 'We may call you to check the store is yours.',
+            },
+            {
+              id: 'orders',
+              label: 'Orders arrive on your tablet',
+              description: 'The counter accepts or declines each one.',
+            },
+          ]}
+        />
+      </div>
       <div className="border-t px-5 py-4">
         {!isOwner ? (
           <p className="text-sm text-muted-foreground">
@@ -255,59 +264,6 @@ function RequestForm({
   );
 }
 
-type Step = { title: string; detail: string | null; state: 'done' | 'current' | 'next' };
-
-/** The way to a connected app, as a short line of steps: done, where it stands, still to come. */
-function Steps({ steps }: { steps: Step[] }) {
-  return (
-    <ol className="flex flex-col px-5 pb-5">
-      {steps.map((step, index) => (
-        <li
-          key={step.title}
-          aria-current={step.state === 'current' ? 'step' : undefined}
-          className="relative flex gap-3 pb-5 last:pb-0"
-        >
-          {index < steps.length - 1 && (
-            <span
-              aria-hidden
-              className={cn(
-                'absolute top-6 bottom-1 left-[9.5px] w-px',
-                step.state === 'done' ? 'bg-foreground' : 'bg-border',
-              )}
-            />
-          )}
-          <span
-            aria-hidden
-            className={cn(
-              'relative mt-px flex size-5 shrink-0 items-center justify-center rounded-full',
-              step.state === 'done' && 'bg-foreground text-background',
-              step.state === 'current' && 'ring-2 ring-primary ring-inset',
-              step.state === 'next' && 'ring-1 ring-border ring-inset',
-            )}
-          >
-            {step.state === 'done' && <Check size={12} strokeWidth={2.5} />}
-            {step.state === 'current' && <span className="size-2 rounded-full bg-primary" />}
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span
-              className={cn(
-                'text-sm',
-                step.state === 'next' ? 'text-muted-foreground' : 'font-medium',
-              )}
-            >
-              <span className="sr-only">
-                {step.state === 'done' ? 'Done: ' : step.state === 'current' ? 'Now: ' : 'Next: '}
-              </span>
-              {step.title}
-            </span>
-            {step.detail && <span className="text-sm text-muted-foreground">{step.detail}</span>}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="flex flex-col divide-y border-t">
@@ -331,32 +287,29 @@ const EXAMPLE = pesewas(10_000);
 function CutPanel({ app }: { app: DeliveryApp }) {
   const isOwner = useMe().capabilities.includes('settings.manage');
   const { name } = APP_INFO[app.platform];
-  const saved = {
-    percent: app.commission.rateBps === null ? '' : percentText(app.commission.rateBps),
-    flat: app.commission.flatAmount === null ? '' : amountText(app.commission.flatAmount),
-  };
-  const [percent, setPercent] = useState(saved.percent);
-  const [flat, setFlat] = useState(saved.flat);
+  const savedBps = app.commission.rateBps ?? 0;
+  const savedFlat = app.commission.flatAmount || null;
+  // The field works in percent (12.5); the server in basis points (1250).
+  const [percent, setPercent] = useState(savedBps / 100);
+  const [flat, setFlat] = useState<number | null>(savedFlat);
   const saving = useMutation({
     mutationFn: saveCommission,
     meta: { ok: `${name}’s cut saved` },
     onSuccess: refreshDeliveryApps,
   });
 
-  const rateBps = percent.trim() ? parsePercent(percent) : null;
-  const flatAmount = flat.trim() ? parseAmount(flat) : null;
-  const percentProblem = percent.trim() && rateBps === null ? 'A percent from 0 to 100' : undefined;
-  const flatProblem = flat.trim() && flatAmount === null ? 'An amount like 2.50' : undefined;
-  const changed = percent.trim() !== saved.percent || flat.trim() !== saved.flat;
-  const keeps = (rateBps ? bpsOf(EXAMPLE, rateBps) : 0) + (flatAmount ?? 0);
+  const rateBps = Math.round(percent * 100);
+  const flatAmount = flat || null;
+  const changed = rateBps !== savedBps || flatAmount !== savedFlat;
+  const keeps = bpsOf(EXAMPLE, rateBps) + (flatAmount ?? 0);
 
   if (!isOwner) {
     return (
       <Panel title={`${name}’s cut`}>
         <Facts
           rows={[
-            ['Percent of each order', saved.percent ? `${saved.percent}%` : '—'],
-            ['Fixed per order', app.commission.flatAmount ? cedis(app.commission.flatAmount) : '—'],
+            ['Percent of each order', savedBps ? `${percentText(savedBps)}%` : '—'],
+            ['Fixed per order', savedFlat ? cedis(savedFlat) : '—'],
           ]}
         />
       </Panel>
@@ -373,27 +326,27 @@ function CutPanel({ app }: { app: DeliveryApp }) {
         className="flex flex-col gap-4 border-t px-5 py-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (percentProblem || flatProblem) return;
-          saving.mutate({ platform: app.platform, rateBps, flatAmount });
+          saving.mutate({ platform: app.platform, rateBps: rateBps || null, flatAmount });
         }}
       >
-        <div className="grid grid-cols-2 gap-3">
-          <PlainField
-            label="Percent"
-            value={percent}
-            onChange={setPercent}
-            placeholder="0"
-            inputMode="decimal"
-            description={percentProblem}
-          />
-          <MoneyField
-            label="Fixed per order"
-            value={flat}
-            onChange={setFlat}
-            placeholder="0.00"
-            description={flatProblem}
-          />
-        </div>
+        <NumberField
+          label="Percent of each order"
+          value={percent}
+          onValueChange={setPercent}
+          min={0}
+          max={100}
+          step={0.5}
+          suffix="%"
+          locale="en-GB"
+          formatOptions={{ minimumFractionDigits: 0, maximumFractionDigits: 2 }}
+        />
+        <CediInput
+          label="Fixed per order"
+          value={flat}
+          onChange={setFlat}
+          quickAdd={[]}
+          description="Some apps also take a set amount from every order."
+        />
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {keeps > 0 && keeps <= EXAMPLE ? (
             <>
@@ -402,7 +355,7 @@ function CutPanel({ app }: { app: DeliveryApp }) {
               <span className="font-mono text-foreground">{cedis(EXAMPLE - keeps)}</span>.
             </>
           ) : (
-            `Left blank, ${name}’s sales show in full.`
+            `With no cut set, ${name}’s sales show in full.`
           )}
         </p>
         {changed && (
@@ -412,20 +365,14 @@ function CutPanel({ app }: { app: DeliveryApp }) {
               variant="ghost"
               size="sm"
               onClick={() => {
-                setPercent(saved.percent);
-                setFlat(saved.flat);
+                setPercent(savedBps / 100);
+                setFlat(savedFlat);
               }}
             >
               Discard
             </Button>
-            <Button
-              type="submit"
-              variant="secondary"
-              size="sm"
-              loading={saving.isPending}
-              disabled={Boolean(percentProblem || flatProblem)}
-            >
-              Save
+            <Button type="submit" variant="secondary" size="sm" loading={saving.isPending}>
+              Save cut
             </Button>
           </div>
         )}

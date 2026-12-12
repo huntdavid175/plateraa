@@ -74,17 +74,6 @@ export function differenceWords(menuPrice: number, appPrice: number): string {
   return percent > 0 ? `+${percent}%` : `−${-percent}%`;
 }
 
-/**
- * A percent as typed ("15", "12.5") in basis points (1500, 1250), or null if it isn't one.
- * String maths, so "12.5" is exactly 1250.
- */
-export function parsePercent(text: string): number | null {
-  const match = /^(\d{1,3})(?:\.(\d{0,2}))?$/.exec(text.trim().replace(/%$/, '').trim());
-  if (!match) return null;
-  const bps = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return bps <= 10_000 ? bps : null;
-}
-
 /** Basis points as the percent someone would type: 1250 → "12.5". */
 export function percentText(bps: number): string {
   const whole = String(Math.trunc(bps / 100));

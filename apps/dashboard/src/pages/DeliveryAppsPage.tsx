@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '@/components/arc/alert/alert';
+import { Badge } from '@/components/arc/badge/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { APP_INFO, fetchDeliveryApps, type DeliveryApp } from '../lib/delivery-apps';
@@ -96,7 +97,7 @@ function AppRow({ app, seesSales }: { app: DeliveryApp; seesSales: boolean }) {
       >
         <span className="flex min-w-0 items-center gap-4">
           <AppLogo platform={app.platform} />
-          <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-col gap-1">
             <span className="font-medium">{info.name}</span>
             <AppStatus app={app} />
           </span>
@@ -166,29 +167,27 @@ export function AppLogo({
   );
 }
 
-/** Where the app stands, as a dot and a few words. */
-export function AppStatus({ app }: { app: DeliveryApp }) {
-  if (app.status === 'CONNECTED') {
-    return (
-      <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
-        <span className="truncate">
-          <span className="text-foreground">Connected</span>
-          {app.storeRef && ` · ${app.storeRef}`}
-        </span>
-      </span>
-    );
-  }
-  if (app.status === 'REQUESTED') {
-    return (
-      <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-        <span className="truncate">
-          <span className="text-foreground">Brixx is connecting it</span>
-          {app.requestedAt && ` · asked ${shortDate(app.requestedAt.slice(0, 10))}`}
-        </span>
-      </span>
-    );
-  }
-  return <span className="text-sm text-muted-foreground">Not connected</span>;
+const STATUS = {
+  CONNECTED: { tone: 'success', label: 'Connected' },
+  REQUESTED: { tone: 'warning', label: 'Connecting' },
+  NOT_CONNECTED: { tone: 'neutral', label: 'Not connected' },
+} as const;
+
+/** Where the app stands: Arc's badge, then the store it's linked to or the day it was asked for. */
+export function AppStatus({ app, size = 'sm' }: { app: DeliveryApp; size?: 'sm' | 'md' }) {
+  const { tone, label } = STATUS[app.status];
+  const detail =
+    app.status === 'CONNECTED'
+      ? app.storeRef
+      : app.status === 'REQUESTED' && app.requestedAt
+        ? `Asked ${shortDate(app.requestedAt.slice(0, 10))}`
+        : null;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Badge tone={tone} size={size}>
+        {label}
+      </Badge>
+      {detail && <span className="truncate text-sm text-muted-foreground">{detail}</span>}
+    </span>
+  );
 }
