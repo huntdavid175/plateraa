@@ -7,6 +7,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { Alert } from '@/components/arc/alert/alert';
 import { Button } from '@/components/arc/button/button';
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph';
+import { DropdownMenu } from '@/components/arc/dropdown-menu/dropdown-menu';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
 import { Input } from '@/components/arc/input/input';
 import { NumberField } from '@/components/arc/number-field/number-field';
@@ -40,9 +41,11 @@ import { AppLogo, AppStatus } from './DeliveryAppsPage';
 const RAISES = [10, 15, 20, 25];
 
 /**
- * One delivery app (12 Dec, user request): connecting it (the owner asks, Brixx links the store on
- * the app's side), its cut, and the menu's prices on it, line by line. Prices are saved together
- * from the bar that rises once one changes; the rest save on their own.
+ * One delivery app (12 Dec, user request), in one column (reworked the same day: the prices were
+ * squeezed beside the other panels). An app that isn't connected starts with how to connect it;
+ * a connected one starts with its prices. The app's cut, and a connected app's details, sit at
+ * the foot. Prices are saved together from the bar that rises once one changes; the rest save on
+ * their own.
  */
 export function DeliveryAppPage() {
   const { app: slug = '' } = useParams();
@@ -52,9 +55,10 @@ export function DeliveryAppPage() {
   if (!platform) return <Navigate to="/delivery-apps" replace />;
   const app = apps.data?.apps.find((each) => each.platform === platform);
   const { name } = APP_INFO[platform];
+  const connected = app?.status === 'CONNECTED';
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
       <Link
         to="/delivery-apps"
         className="inline-flex items-center gap-2 self-start text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -77,22 +81,18 @@ export function DeliveryAppPage() {
           {apps.error.message}
         </Alert>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
-          {app ? (
-            <>
-              <ConnectionPanel app={app} />
-              <CutPanel key={JSON.stringify(app.commission)} app={app} />
-            </>
-          ) : (
-            <>
-              <Skeleton className="h-72 rounded-(--radius-surface)" />
-              <Skeleton className="h-48 rounded-(--radius-surface)" />
-            </>
-          )}
-        </div>
-        <PricesPanel platform={platform} />
-      </div>
+      {app ? (
+        <>
+          {!connected && <SetUpPanel app={app} />}
+          <PricesPanel platform={platform} />
+          <div className={cn('grid gap-4', connected ? 'md:grid-cols-2' : 'items-start')}>
+            <CutPanel key={JSON.stringify(app.commission)} app={app} wide={!connected} />
+            {connected && <ConnectedPanel app={app} />}
+          </div>
+        </>
+      ) : (
+        !apps.isError && <Skeleton className="h-[32rem] rounded-(--radius-surface)" />
+      )}
     </div>
   );
 }
@@ -101,110 +101,89 @@ export function DeliveryAppPage() {
  * Connection
  * ------------------------------------------------------------------------------------------- */
 
-function ConnectionPanel({ app }: { app: DeliveryApp }) {
+/** Not connected yet: the way there on the left, what the owner does next on the right. */
+function SetUpPanel({ app }: { app: DeliveryApp }) {
   const isOwner = useMe().capabilities.includes('settings.manage');
   const { name } = APP_INFO[app.platform];
   const [changing, setChanging] = useState(false);
-  const removing = useMutation({
+  const cancelling = useMutation({
     mutationFn: () => removeLink(app.platform),
-    meta: { ok: app.status === 'CONNECTED' ? `${name} disconnected` : 'Request cancelled' },
+    meta: { ok: 'Request cancelled' },
     onSuccess: refreshDeliveryApps,
   });
-
-  if (app.status === 'CONNECTED') {
-    return (
-      <Panel title="Connection" description={`Orders from ${name} come straight to your tablet.`}>
-        <Facts
-          rows={[
-            ['Store', app.storeRef ?? '—'],
-            ['Connected', app.connectedAt ? shortDate(app.connectedAt.slice(0, 10)) : '—'],
-            ['Last order', app.lastOrderAt ? ago(app.lastOrderAt) : 'None yet'],
-          ]}
-        />
-        {isOwner && (
-          <div className="border-t px-5 py-4">
-            <ConfirmMorph
-              label="Disconnect"
-              tone="danger"
-              prompt={`Stop ${name}’s orders reaching your tablet?`}
-              confirmLabel="Disconnect"
-              pendingLabel="Disconnecting"
-              doneLabel="Disconnected"
-              onConfirm={() => removing.mutateAsync()}
-            />
-          </div>
-        )}
-      </Panel>
-    );
-  }
-
   const requested = app.status === 'REQUESTED';
+
   return (
     <Panel
-      title="Connection"
+      title={`Connect ${name}`}
       description={`Brixx links your store on ${name} for you, so you never handle its keys.`}
     >
-      <div className="px-5 pb-5">
-        <Stepper
-          orientation="vertical"
-          label={`Connecting ${name}`}
-          current={requested ? 1 : 0}
-          steps={[
-            {
-              id: 'ask',
-              label: 'Ask Brixx to connect it',
-              description:
-                requested && app.requestedAt
-                  ? `Asked ${shortDate(app.requestedAt.slice(0, 10))}`
-                  : `With your store’s name or ID on ${name}.`,
-            },
-            {
-              id: 'link',
-              label: `Brixx links your store on ${name}`,
-              description: 'We may call you to check the store is yours.',
-            },
-            {
-              id: 'orders',
-              label: 'Orders arrive on your tablet',
-              description: 'The counter accepts or declines each one.',
-            },
-          ]}
-        />
-      </div>
-      <div className="border-t px-5 py-4">
-        {!isOwner ? (
-          <p className="text-sm text-muted-foreground">
-            {requested
-              ? `The owner asked for ${name} as “${app.storeRef}”.`
-              : `Only the owner can connect ${name}.`}
-          </p>
-        ) : requested && !changing ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-sm text-muted-foreground">Your store on {name}</span>
-                <span className="truncate text-sm font-medium">{app.storeRef}</span>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setChanging(true)}>
-                Change
-              </Button>
-            </div>
-            <ConfirmMorph
-              label="Cancel request"
-              prompt={`Stop connecting ${name}?`}
-              confirmLabel="Stop"
-              pendingLabel="Cancelling"
-              doneLabel="Cancelled"
-              onConfirm={() => removing.mutateAsync()}
-            />
-          </div>
-        ) : (
-          <RequestForm
-            app={app}
-            onDone={() => setChanging(false)}
-            onCancel={changing ? () => setChanging(false) : undefined}
+      <div className="grid border-t md:grid-cols-2">
+        <div className="px-5 py-5">
+          <Stepper
+            orientation="vertical"
+            label={`Connecting ${name}`}
+            current={requested ? 1 : 0}
+            steps={[
+              {
+                id: 'ask',
+                label: 'Ask Brixx to connect it',
+                description:
+                  requested && app.requestedAt
+                    ? `Asked ${shortDate(app.requestedAt.slice(0, 10))}`
+                    : `With your store’s name or ID on ${name}.`,
+              },
+              {
+                id: 'link',
+                label: `Brixx links your store on ${name}`,
+                description: 'We may call you to check the store is yours.',
+              },
+              {
+                id: 'orders',
+                label: 'Orders arrive on your tablet',
+                description: 'The counter accepts or declines each one.',
+              },
+            ]}
           />
-        )}
+        </div>
+        <div className="border-t px-5 py-5 md:border-t-0 md:border-l">
+          {!isOwner ? (
+            <p className="text-sm text-muted-foreground">
+              {requested
+                ? `The owner asked for ${name} as “${app.storeRef}”.`
+                : `Only the owner can connect ${name}.`}
+            </p>
+          ) : requested && !changing ? (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm text-muted-foreground">Your store on {name}</span>
+                  <span className="truncate text-sm font-medium">{app.storeRef}</span>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => setChanging(true)}>
+                  Change
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                You can set your prices below while you wait.
+              </p>
+              <ConfirmMorph
+                label="Cancel request"
+                prompt={`Stop connecting ${name}?`}
+                confirmLabel="Stop"
+                pendingLabel="Cancelling"
+                doneLabel="Cancelled"
+                onConfirm={() => cancelling.mutateAsync()}
+              />
+            </div>
+          ) : (
+            <RequestForm
+              app={app}
+              onDone={() => setChanging(false)}
+              onCancel={changing ? () => setChanging(false) : undefined}
+            />
+          )}
+        </div>
       </div>
     </Panel>
   );
@@ -257,10 +236,45 @@ function RequestForm({
           </Button>
         )}
         <Button type="submit" loading={asking.isPending} className={cn(!onCancel && 'w-full')}>
-          {onCancel ? 'Save' : 'Ask Brixx to connect'}
+          {onCancel ? 'Save store' : 'Ask Brixx to connect'}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Connected: the store, since when, its last order, and Disconnect for the owner. */
+function ConnectedPanel({ app }: { app: DeliveryApp }) {
+  const isOwner = useMe().capabilities.includes('settings.manage');
+  const { name } = APP_INFO[app.platform];
+  const disconnecting = useMutation({
+    mutationFn: () => removeLink(app.platform),
+    meta: { ok: `${name} disconnected` },
+    onSuccess: refreshDeliveryApps,
+  });
+  return (
+    <Panel title="Connection" description={`Orders from ${name} come straight to your tablet.`}>
+      <Facts
+        rows={[
+          ['Store', app.storeRef ?? '—'],
+          ['Connected', app.connectedAt ? shortDate(app.connectedAt.slice(0, 10)) : '—'],
+          ['Last order', app.lastOrderAt ? ago(app.lastOrderAt) : 'None yet'],
+        ]}
+      />
+      {isOwner && (
+        <div className="border-t px-5 py-4">
+          <ConfirmMorph
+            label="Disconnect"
+            tone="danger"
+            prompt={`Stop ${name}’s orders reaching your tablet?`}
+            confirmLabel="Disconnect"
+            pendingLabel="Disconnecting"
+            doneLabel="Disconnected"
+            onConfirm={() => disconnecting.mutateAsync()}
+          />
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -284,7 +298,8 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 /** An order of GH₵100, to show what the cut comes to. */
 const EXAMPLE = pesewas(10_000);
 
-function CutPanel({ app }: { app: DeliveryApp }) {
+/** `wide`: the panel has the page's width to itself, so the two fields sit side by side. */
+function CutPanel({ app, wide }: { app: DeliveryApp; wide: boolean }) {
   const isOwner = useMe().capabilities.includes('settings.manage');
   const { name } = APP_INFO[app.platform];
   const savedBps = app.commission.rateBps ?? 0;
@@ -329,24 +344,26 @@ function CutPanel({ app }: { app: DeliveryApp }) {
           saving.mutate({ platform: app.platform, rateBps: rateBps || null, flatAmount });
         }}
       >
-        <NumberField
-          label="Percent of each order"
-          value={percent}
-          onValueChange={setPercent}
-          min={0}
-          max={100}
-          step={0.5}
-          suffix="%"
-          locale="en-GB"
-          formatOptions={{ minimumFractionDigits: 0, maximumFractionDigits: 2 }}
-        />
-        <CediInput
-          label="Fixed per order"
-          value={flat}
-          onChange={setFlat}
-          quickAdd={[]}
-          description="Some apps also take a set amount from every order."
-        />
+        <div className={cn('grid items-start gap-4', wide && 'md:grid-cols-2')}>
+          <NumberField
+            label="Percent of each order"
+            value={percent}
+            onValueChange={setPercent}
+            min={0}
+            max={100}
+            step={0.5}
+            suffix="%"
+            locale="en-GB"
+            formatOptions={{ minimumFractionDigits: 0, maximumFractionDigits: 2 }}
+          />
+          <CediInput
+            label="Fixed per order"
+            value={flat}
+            onChange={setFlat}
+            quickAdd={[]}
+            description="Some apps also take a set amount from every order."
+          />
+        </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {keeps > 0 && keeps <= EXAMPLE ? (
             <>
@@ -414,6 +431,47 @@ function PricesPanel({ platform }: { platform: DeliveryPlatform }) {
   );
 }
 
+/** The saved prices in a few words: how many are set, and the usual raise (the median). */
+function pricesSummary(lines: AppPriceLine[], name: string): string {
+  const set = lines.filter((line) => line.appPrice !== null && line.menuPrice > 0);
+  if (set.length === 0) {
+    return `Your menu prices for now. ${name} takes a cut, so many vendors charge a little more there.`;
+  }
+  const raises = set
+    .map((line) => ((line.appPrice ?? 0) - line.menuPrice) / line.menuPrice)
+    .sort((a, b) => a - b);
+  const middle = raises[Math.floor(raises.length / 2)] ?? 0;
+  const percent = Math.round(middle * 100);
+  const usual =
+    percent === 0
+      ? 'mostly the same as your menu'
+      : percent > 0
+        ? `mostly ${percent}% above your menu`
+        : `mostly ${-percent}% below your menu`;
+  const blank = set.length < lines.length ? ' Blank ones use your menu price.' : '';
+  return `${set.length} of ${lines.length} set, ${usual}.${blank}`;
+}
+
+type ItemGroup = { itemId: string; itemName: string; lines: AppPriceLine[] };
+type CategoryGroup = { name: string; items: ItemGroup[] };
+
+/** Lines come in the menu's order: a heading per category, and an item's sizes under its name. */
+function grouped(lines: AppPriceLine[]): CategoryGroup[] {
+  const categories: CategoryGroup[] = [];
+  for (const line of lines) {
+    const name = line.categoryName ?? 'No category';
+    let category = categories.at(-1);
+    if (category?.name !== name) {
+      category = { name, items: [] };
+      categories.push(category);
+    }
+    const item = category.items.at(-1);
+    if (item?.itemId === line.itemId) item.lines.push(line);
+    else category.items.push({ itemId: line.itemId, itemName: line.itemName, lines: [line] });
+  }
+  return categories;
+}
+
 function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: AppPriceLine[] }) {
   const { name } = APP_INFO[platform];
   const reduceMotion = useReducedMotion();
@@ -428,16 +486,13 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
   });
 
   const textOf = (line: AppPriceLine) => draft[keyOf(line)] ?? '';
-  const changed = lines.filter((line) => textOf(line).trim() !== initial[keyOf(line)]);
+  const isChanged = (line: AppPriceLine) => textOf(line).trim() !== initial[keyOf(line)];
+  const changed = lines.filter(isChanged);
   const wrong = changed.filter((line) => textOf(line).trim() && parseAmount(textOf(line)) === null);
   const set = (line: AppPriceLine, text: string) =>
     setDraft((current) => ({ ...current, [keyOf(line)]: text }));
-  const raiseAll = (percent: number) =>
-    setDraft(
-      Object.fromEntries(
-        lines.map((line) => [keyOf(line), amountText(raisedBy(line.menuPrice, percent))]),
-      ),
-    );
+  const fillAll = (price: (line: AppPriceLine) => string) =>
+    setDraft(Object.fromEntries(lines.map((line) => [keyOf(line), price(line)])));
   const save = () =>
     saving.mutate({
       platform,
@@ -448,20 +503,29 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
       })),
     });
 
-  // Lines come in the menu's order; a heading starts each category.
-  const groups: { name: string; lines: AppPriceLine[] }[] = [];
-  for (const line of lines) {
-    const category = line.categoryName ?? 'No category';
-    const last = groups.at(-1);
-    if (last?.name === category) last.lines.push(line);
-    else groups.push({ name: category, lines: [line] });
-  }
-
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <Panel
         title={`Prices on ${name}`}
-        description={`${name} takes a cut, so many vendors charge a little more there. Blank uses your menu price.`}
+        description={pricesSummary(lines, name)}
+        action={
+          lines.length > 0 && (
+            <DropdownMenu
+              label="Raise all prices"
+              items={[
+                ...RAISES.map((percent) => ({
+                  label: `Raise by ${percent}%`,
+                  onSelect: () => fillAll((line) => amountText(raisedBy(line.menuPrice, percent))),
+                })),
+                {
+                  label: 'Back to menu prices',
+                  onSelect: () => fillAll(() => ''),
+                  separatorBefore: true,
+                },
+              ]}
+            />
+          )
+        }
       >
         {lines.length === 0 ? (
           <div className="border-t p-5">
@@ -477,53 +541,54 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
-              <span className="mr-1 text-sm text-muted-foreground">Raise every price by</span>
-              {RAISES.map((percent) => (
-                <Button
-                  key={percent}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => raiseAll(percent)}
-                  aria-label={`Raise every price by ${percent}%`}
-                  className="font-mono"
-                >
-                  +{percent}%
-                </Button>
-              ))}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDraft(Object.fromEntries(lines.map((line) => [keyOf(line), ''])))}
-              >
-                Use menu prices
-              </Button>
-            </div>
             <div
               aria-hidden
-              className="hidden grid-cols-[minmax(0,1fr)_6.5rem_9rem_4rem] gap-x-4 border-t px-5 py-2 text-xs text-muted-foreground md:grid"
+              className="hidden grid-cols-[minmax(0,1fr)_7rem_9.5rem_3.5rem] gap-x-4 border-t px-5 py-2 text-xs text-muted-foreground md:grid"
             >
               <span>Item</span>
               <span className="text-right">Menu</span>
               <span>On {name}</span>
-              <span className="text-right">Difference</span>
+              <span />
             </div>
-            {groups.map((group) => (
-              <section key={group.name} aria-label={group.name}>
-                <h3 className="border-t bg-muted/40 px-5 py-1.5 text-xs font-medium text-text-secondary">
-                  {group.name}
+            {grouped(lines).map((category) => (
+              <section key={category.name} aria-label={category.name} className="border-t pb-2">
+                <h3 className="px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground">
+                  {category.name}
                 </h3>
-                <ul className="flex flex-col divide-y border-t">
-                  {group.lines.map((line) => (
-                    <PriceRow
-                      key={keyOf(line)}
-                      line={line}
-                      appName={name}
-                      text={textOf(line)}
-                      changed={textOf(line).trim() !== initial[keyOf(line)]}
-                      onChange={(text) => set(line, text)}
-                    />
-                  ))}
+                <ul>
+                  {category.items.map((item) => {
+                    // An item with no sizes is a line of its own.
+                    const only = item.lines.length === 1 ? item.lines[0] : undefined;
+                    return only && !only.sizeName ? (
+                      <PriceRow
+                        key={item.itemId}
+                        line={only}
+                        title={item.itemName}
+                        appName={name}
+                        text={textOf(only)}
+                        changed={isChanged(only)}
+                        onChange={(text) => set(only, text)}
+                      />
+                    ) : (
+                      <li key={item.itemId}>
+                        <span className="block px-5 pt-2.5 pb-0.5 text-sm">{item.itemName}</span>
+                        <ul>
+                          {item.lines.map((line) => (
+                            <PriceRow
+                              key={keyOf(line)}
+                              line={line}
+                              title={line.sizeName ?? item.itemName}
+                              indent
+                              appName={name}
+                              text={textOf(line)}
+                              changed={isChanged(line)}
+                              onChange={(text) => set(line, text)}
+                            />
+                          ))}
+                        </ul>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
@@ -573,14 +638,22 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
   );
 }
 
+/**
+ * One price: its name (an item, or a size under the item's name), the menu price, the app's
+ * price, and how far apart they are, only once they differ.
+ */
 function PriceRow({
   line,
+  title,
+  indent = false,
   appName,
   text,
   changed,
   onChange,
 }: {
   line: AppPriceLine;
+  title: string;
+  indent?: boolean;
   appName: string;
   text: string;
   changed: boolean;
@@ -588,20 +661,20 @@ function PriceRow({
 }) {
   const typed = text.trim() ? parseAmount(text) : null;
   const label = line.sizeName ? `${line.itemName}, ${line.sizeName}` : line.itemName;
+  const difference =
+    typed !== null && typed !== line.menuPrice ? differenceWords(line.menuPrice, typed) : null;
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 px-5 py-2 md:grid-cols-[minmax(0,1fr)_6.5rem_9rem_4rem]">
-      <span className="flex min-w-0 flex-col">
+    <li className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 px-5 py-1.5 md:grid-cols-[minmax(0,1fr)_7rem_9.5rem_3.5rem]">
+      <span className={cn('flex min-w-0 flex-col', indent && 'pl-4')}>
         <span className="flex min-w-0 items-center gap-2 text-sm">
-          <span className="truncate">
-            {line.itemName}
-            {line.sizeName && <span className="text-muted-foreground"> · {line.sizeName}</span>}
-          </span>
+          <span className={cn('truncate', indent && 'text-text-secondary')}>{title}</span>
           {changed && (
             <span aria-label="Changed" className="size-1.5 shrink-0 rounded-full bg-primary" />
           )}
         </span>
         <span className="font-mono text-xs text-muted-foreground md:hidden">
           Menu {cedis(line.menuPrice)}
+          {difference && ` · ${difference}`}
         </span>
       </span>
       <span className="hidden text-right font-mono text-sm text-muted-foreground md:block">
@@ -612,15 +685,10 @@ function PriceRow({
         hideLabel
         value={text}
         onChange={onChange}
-        placeholder="Menu price"
+        placeholder="Same"
       />
-      <span
-        className={cn(
-          'hidden text-right font-mono text-xs md:block',
-          typed === null ? 'text-muted-foreground' : 'text-foreground',
-        )}
-      >
-        {typed === null ? '—' : differenceWords(line.menuPrice, typed)}
+      <span className="hidden text-right font-mono text-xs text-text-secondary md:block">
+        {difference}
       </span>
     </li>
   );
