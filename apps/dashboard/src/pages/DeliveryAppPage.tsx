@@ -1,6 +1,6 @@
 import { bpsOf, pesewas, type DeliveryPlatform } from '@brixx/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
@@ -11,6 +11,7 @@ import { DropdownMenu } from '@/components/arc/dropdown-menu/dropdown-menu';
 import { EmptyState } from '@/components/arc/empty-state/empty-state';
 import { Input } from '@/components/arc/input/input';
 import { NumberField } from '@/components/arc/number-field/number-field';
+import { motionTokens } from '@/components/arc/motion-tokens';
 import { Stepper } from '@/components/arc/stepper/stepper';
 import { CediInput, MoneyField } from '@/components/app/money-field';
 import { Panel } from '@/components/app/panel';
@@ -431,26 +432,54 @@ function PricesPanel({ platform }: { platform: DeliveryPlatform }) {
   );
 }
 
-/** The saved prices in a few words: how many are set, and the usual raise (the median). */
+/** A menu price and the app's (null: the menu price applies). */
+type PricePair = { menu: number; app: number | null };
+
+/** The usual raise over the menu, in whole percent (the median), or null when none is set. */
+function usualRaise(pairs: PricePair[]): number | null {
+  const raises = pairs
+    .filter((pair) => pair.app !== null && pair.menu > 0)
+    .map((pair) => ((pair.app ?? 0) - pair.menu) / pair.menu)
+    .sort((a, b) => a - b);
+  if (raises.length === 0) return null;
+  return Math.round((raises[Math.floor(raises.length / 2)] ?? 0) * 100);
+}
+
+/** The saved prices in a few words: how many are set, and the usual raise. */
 function pricesSummary(lines: AppPriceLine[], name: string): string {
-  const set = lines.filter((line) => line.appPrice !== null && line.menuPrice > 0);
-  if (set.length === 0) {
+  const pairs = lines.map((line) => ({ menu: line.menuPrice, app: line.appPrice }));
+  const percent = usualRaise(pairs);
+  if (percent === null) {
     return `Your menu prices for now. ${name} takes a cut, so many vendors charge a little more there.`;
   }
-  const raises = set
-    .map((line) => ((line.appPrice ?? 0) - line.menuPrice) / line.menuPrice)
-    .sort((a, b) => a - b);
-  const middle = raises[Math.floor(raises.length / 2)] ?? 0;
-  const percent = Math.round(middle * 100);
+  const set = pairs.filter((pair) => pair.app !== null).length;
   const usual =
     percent === 0
       ? 'mostly the same as your menu'
       : percent > 0
         ? `mostly ${percent}% above your menu`
         : `mostly ${-percent}% below your menu`;
-  const blank = set.length < lines.length ? ' Blank ones use your menu price.' : '';
-  return `${set.length} of ${lines.length} set, ${usual}.${blank}`;
+  const blank = set < lines.length ? ' Blank ones use your menu price.' : '';
+  return `${set} of ${lines.length} set, ${usual}.${blank}`;
 }
+
+/** A folded category's line: how many items, and their usual price on the app as typed now. */
+function categoryWords(itemCount: number, pairs: PricePair[]): string {
+  const items = itemCount === 1 ? '1 item' : `${itemCount} items`;
+  const percent = usualRaise(pairs);
+  const prices =
+    percent === null
+      ? 'menu prices'
+      : percent === 0
+        ? 'same as menu'
+        : percent > 0
+          ? `mostly +${percent}%`
+          : `mostly −${-percent}%`;
+  return `${items} · ${prices}`;
+}
+
+/** Past this many lines (items and sizes), the categories start folded. */
+const FOLD_AFTER = 20;
 
 type ItemGroup = { itemId: string; itemName: string; lines: AppPriceLine[] };
 type CategoryGroup = { name: string; items: ItemGroup[] };
@@ -485,14 +514,71 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
     onSuccess: refreshDeliveryApps,
   });
 
+  // A long menu starts with its categories folded (user decision, 12 Dec: past 20 lines).
+  const categories = grouped(lines);
+  const foldable = lines.length > FOLD_AFTER;
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const allOpen = categories.every((category) => open.has(category.name));
+  const toggle = (category: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  const openAll = () => setOpen(new Set(categories.map((category) => category.name)));
+
   const textOf = (line: AppPriceLine) => draft[keyOf(line)] ?? '';
+  const typedPrice = (line: AppPriceLine) =>
+    textOf(line).trim() ? parseAmount(textOf(line)) : null;
   const isChanged = (line: AppPriceLine) => textOf(line).trim() !== initial[keyOf(line)];
   const changed = lines.filter(isChanged);
   const wrong = changed.filter((line) => textOf(line).trim() && parseAmount(textOf(line)) === null);
   const set = (line: AppPriceLine, text: string) =>
     setDraft((current) => ({ ...current, [keyOf(line)]: text }));
-  const fillAll = (price: (line: AppPriceLine) => string) =>
+  // Filling every price opens every category, so nothing changes out of sight.
+  const fillAll = (price: (line: AppPriceLine) => string) => {
     setDraft(Object.fromEntries(lines.map((line) => [keyOf(line), price(line)])));
+    if (foldable) openAll();
+  };
+
+  const itemsOf = (category: CategoryGroup) => (
+    <ul>
+      {category.items.map((item) => {
+        // An item with no sizes is a line of its own.
+        const only = item.lines.length === 1 ? item.lines[0] : undefined;
+        return only && !only.sizeName ? (
+          <PriceRow
+            key={item.itemId}
+            line={only}
+            title={item.itemName}
+            appName={name}
+            text={textOf(only)}
+            changed={isChanged(only)}
+            onChange={(text) => set(only, text)}
+          />
+        ) : (
+          <li key={item.itemId}>
+            <span className="block px-5 pt-2.5 pb-0.5 text-sm">{item.itemName}</span>
+            <ul>
+              {item.lines.map((line) => (
+                <PriceRow
+                  key={keyOf(line)}
+                  line={line}
+                  title={line.sizeName ?? item.itemName}
+                  indent
+                  appName={name}
+                  text={textOf(line)}
+                  changed={isChanged(line)}
+                  onChange={(text) => set(line, text)}
+                />
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
   const save = () =>
     saving.mutate({
       platform,
@@ -510,20 +596,32 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
         description={pricesSummary(lines, name)}
         action={
           lines.length > 0 && (
-            <DropdownMenu
-              label="Raise all prices"
-              items={[
-                ...RAISES.map((percent) => ({
-                  label: `Raise by ${percent}%`,
-                  onSelect: () => fillAll((line) => amountText(raisedBy(line.menuPrice, percent))),
-                })),
-                {
-                  label: 'Back to menu prices',
-                  onSelect: () => fillAll(() => ''),
-                  separatorBefore: true,
-                },
-              ]}
-            />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {foldable && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => (allOpen ? setOpen(new Set()) : openAll())}
+                >
+                  {allOpen ? 'Fold all' : 'Open all'}
+                </Button>
+              )}
+              <DropdownMenu
+                label="Raise all prices"
+                items={[
+                  ...RAISES.map((percent) => ({
+                    label: `Raise by ${percent}%`,
+                    onSelect: () =>
+                      fillAll((line) => amountText(raisedBy(line.menuPrice, percent))),
+                  })),
+                  {
+                    label: 'Back to menu prices',
+                    onSelect: () => fillAll(() => ''),
+                    separatorBefore: true,
+                  },
+                ]}
+              />
+            </div>
           )
         }
       >
@@ -550,48 +648,74 @@ function PriceEditor({ platform, lines }: { platform: DeliveryPlatform; lines: A
               <span>On {name}</span>
               <span />
             </div>
-            {grouped(lines).map((category) => (
-              <section key={category.name} aria-label={category.name} className="border-t pb-2">
-                <h3 className="px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground">
-                  {category.name}
-                </h3>
-                <ul>
-                  {category.items.map((item) => {
-                    // An item with no sizes is a line of its own.
-                    const only = item.lines.length === 1 ? item.lines[0] : undefined;
-                    return only && !only.sizeName ? (
-                      <PriceRow
-                        key={item.itemId}
-                        line={only}
-                        title={item.itemName}
-                        appName={name}
-                        text={textOf(only)}
-                        changed={isChanged(only)}
-                        onChange={(text) => set(only, text)}
-                      />
-                    ) : (
-                      <li key={item.itemId}>
-                        <span className="block px-5 pt-2.5 pb-0.5 text-sm">{item.itemName}</span>
-                        <ul>
-                          {item.lines.map((line) => (
-                            <PriceRow
-                              key={keyOf(line)}
-                              line={line}
-                              title={line.sizeName ?? item.itemName}
-                              indent
-                              appName={name}
-                              text={textOf(line)}
-                              changed={isChanged(line)}
-                              onChange={(text) => set(line, text)}
-                            />
-                          ))}
-                        </ul>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
+            {categories.map((category) => {
+              if (!foldable) {
+                return (
+                  <section key={category.name} aria-label={category.name} className="border-t pb-2">
+                    <h3 className="px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground">
+                      {category.name}
+                    </h3>
+                    {itemsOf(category)}
+                  </section>
+                );
+              }
+              const isOpen = open.has(category.name);
+              const categoryLines = category.items.flatMap((item) => item.lines);
+              const unsaved = categoryLines.some(isChanged);
+              return (
+                <section key={category.name} aria-label={category.name} className="border-t">
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggle(category.name)}
+                      className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-medium">{category.name}</span>
+                        {unsaved && (
+                          <span
+                            aria-label="Unsaved changes"
+                            className="size-1.5 shrink-0 rounded-full bg-primary"
+                          />
+                        )}
+                      </span>
+                      <span className="ml-auto shrink-0 text-sm text-muted-foreground">
+                        {categoryWords(
+                          category.items.length,
+                          categoryLines.map((line) => ({
+                            menu: line.menuPrice,
+                            app: typedPrice(line),
+                          })),
+                        )}
+                      </span>
+                      <motion.span
+                        aria-hidden
+                        className="shrink-0 text-muted-foreground"
+                        animate={{ rotate: isOpen ? 180 : 0 }}
+                        transition={reduceMotion ? { duration: 0 } : motionTokens.spring.snappy}
+                      >
+                        <ChevronDown size={16} strokeWidth={1.75} />
+                      </motion.span>
+                    </button>
+                  </h3>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        key="lines"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={reduceMotion ? { duration: 0 } : motionTokens.spring.smooth}
+                        className="overflow-hidden"
+                      >
+                        <div className="pb-2">{itemsOf(category)}</div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </section>
+              );
+            })}
             <p className="border-t px-5 py-3 text-xs text-muted-foreground">
               Raised prices are rounded up to the next 50 pesewas. The tablet gets them at its next
               sync.

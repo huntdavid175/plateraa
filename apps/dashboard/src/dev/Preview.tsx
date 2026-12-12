@@ -791,9 +791,47 @@ function seed(tenant: string | null) {
         }))
       : [{ ...base, variantId: null, sizeName: null, menuPrice: item.price }];
   });
+  // Menufinder gets a longer, made-up menu (over 20 lines), so its categories start folded.
+  const more = (category: string, names: [string, number][]): AppLine[] =>
+    names.map(([itemName, price]) => ({
+      itemId: `x-${itemName}`,
+      itemName,
+      categoryId: `x-${category}`,
+      categoryName: category,
+      variantId: null,
+      sizeName: null,
+      menuPrice: price,
+    }));
+  const longMenu = [
+    ...appLines,
+    ...more('Soups', [
+      ['Light soup with goat', 6000],
+      ['Groundnut soup with chicken', 6500],
+      ['Palm nut soup', 6000],
+      ['Okro soup', 5500],
+    ]),
+    ...more('Grills', [
+      ['Grilled chicken, quarter', 4500],
+      ['Grilled chicken, half', 8000],
+      ['Grilled tilapia', 9000],
+      ['Kebab, three sticks', 3000],
+      ['Gizzard', 3500],
+    ]),
+    ...more('Sides', [
+      ['Fried plantain', 1500],
+      ['Coleslaw', 1000],
+      ['Boiled egg', 500],
+      ['Extra shito', 500],
+    ]),
+    ...more('More drinks', [
+      ['Asaana', 1000],
+      ['Pineapple juice', 1500],
+      ['Bottled water', 500],
+    ]),
+  ];
   for (const platform of ['BOLT_FOOD', 'CHOWDECK', 'MENUFINDER', 'RYNO']) {
     queryClient.setQueryData(['delivery-app-prices', tenant, platform], {
-      lines: appLines.map((line, index) => ({
+      lines: (platform === 'MENUFINDER' ? longMenu : appLines).map((line, index) => ({
         ...line,
         appPrice:
           platform === 'BOLT_FOOD' && index < 9
