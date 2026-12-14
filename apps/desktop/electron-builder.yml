@@ -1,0 +1,21 @@
+# The Windows installer: `pnpm --filter @brixx/desktop package:win` (see AGENTS.md).
+appId: com.brixx.pos
+productName: Brixx
+copyright: Brixx
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+# The counter itself: the tablet app's web build (apps/mobile/dist).
+extraResources:
+  - from: ../mobile/dist
+    to: counter
+win:
+  target: nsis
+  icon: ../mobile/assets/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  shortcutName: Brixx
+  createDesktopShortcut: always

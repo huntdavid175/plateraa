@@ -1,8 +1,7 @@
 import { createApiClient } from '@brixx/api-client';
 import type { Role } from '@brixx/shared';
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
 import { API_URL } from '../config';
+import { appVersion, devicePlatform } from './device-info';
 
 /**
  * The calls the tablet makes directly rather than through the sync engine: setting itself up
@@ -116,8 +115,8 @@ export function ownerApi(session: string, tenantId?: string) {
             body: {
               tenantId: forTenant,
               name,
-              platform: `${Platform.OS} ${Platform.Version}`,
-              appVersion: Constants.expoConfig?.version,
+              platform: devicePlatform(),
+              appVersion: appVersion(),
             },
             signal,
           }),

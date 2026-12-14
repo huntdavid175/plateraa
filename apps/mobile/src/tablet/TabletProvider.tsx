@@ -13,7 +13,7 @@ import {
 import { AppState } from 'react-native';
 import { API_URL } from '../config';
 import { SyncEngine, type SyncState } from '../offline/engine';
-import { opSqliteDriver } from '../offline/op-sqlite';
+import { localDriver } from '../offline/local-driver';
 import { openLocalDatabase, resetLocalData } from '../offline/schema';
 import type { Database, SqlValue } from '../offline/sql';
 import { httpTransport } from '../offline/transport';
@@ -55,7 +55,7 @@ let opening: Promise<Database> | null = null;
 
 /** The tablet's one database, opened on first use. */
 export function localDatabase(): Promise<Database> {
-  opening ??= openLocalDatabase(opSqliteDriver());
+  opening ??= openLocalDatabase(localDriver());
   return opening;
 }
 

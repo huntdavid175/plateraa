@@ -9,14 +9,16 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "stress": "vitest run -c vitest.stress.config.mts --reporter=verbose",
+    "export:web": "expo export --platform web",
     "eas-build-post-install": "pnpm --filter \"@brixx/mobile^...\" build"
   },
   "dependencies": {
-    "@expo-google-fonts/dm-mono": "0.4.2",
-    "@expo-google-fonts/dm-sans": "0.4.2",
-    "@op-engineering/op-sqlite": "18.2.1",
     "@brixx/api-client": "workspace:*",
     "@brixx/shared": "workspace:*",
+    "@expo-google-fonts/dm-mono": "0.4.2",
+    "@expo-google-fonts/dm-sans": "0.4.2",
+    "@expo/metro-runtime": "~57.0.19",
+    "@op-engineering/op-sqlite": "18.2.1",
     "expo": "~57.0.22",
     "expo-asset": "~57.0.17",
     "expo-audio": "~57.0.5",
@@ -30,9 +32,11 @@
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
+    "react-dom": "19.2.3",
     "react-native": "0.86.3",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.2",
+    "react-native-web": "~0.21.4",
     "ulid": "3.0.2"
   },
   "devDependencies": {

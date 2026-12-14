@@ -6,7 +6,8 @@ An operating system for small informal Ghanaian food vendors. They take orders f
 - a NestJS API;
 - a web dashboard for owners and managers;
 - an online store (the storefront) that customers order and pay from, one link per business;
-- an admin console for Brixx's own team: letting new vendors in, supporting the ones already in, and watching the whole platform.
+- an admin console for Brixx's own team: letting new vendors in, supporting the ones already in, and watching the whole platform;
+- a Windows app (14 Dec): the same counter app in Electron, for POS terminals and laptops.
 
 A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started Thu 10 Sep 2026.
 
@@ -71,6 +72,7 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
   - The dashboard's look, built from shadcn and Arc components (27 Oct, user decision, after trying a separate look first).
   - `pnpm --filter @brixx/admin dev` on http://localhost:5174 (`?preview` for sample data, no login). Deployed at `https://brixxsuperadmin.vercel.app`.
   - The first Admin is stackavenue@gmail.com (Fawaz Dogbe), on `dev` only so far.
+- **The Windows app** (14 Dec, user request; plan.md, Later releases): `apps/desktop`, the tablet app built for the web and run in Electron, so there's one set of screens. Its Android-only parts have `.web.ts` twins (SQLite through the main process, Web Crypto for PINs, Windows encryption for the saved details), and API calls pass through the main process so Render needs no change. The installer builds (`package:win`); not yet tried against a real business. See `apps/desktop/AGENTS.md`.
 - **Next toward R1a** (`plan.md` Phase 4): a performance check on a 2–3 GB budget tablet, the APK size, the R1a definition of done, and moving Render to the `production` branch before installing at the first vendors. On `production`, every migration through 0022 (`db:migrate:production`; the admin console needs 0016) and its first Admin again (`admin:grant <email> ADMIN "Name" --production`).
 - Founder tasks (Moolre, lawyer, printers, domain, Play Console) are Phase 0 in `plan.md`.
 
@@ -110,7 +112,8 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
 | Toolchain | Node 24, pnpm 10.34.5, Turborepo 2.10.12, TypeScript 6.0.3 (not 7: typescript-eslint), ESLint 10, Prettier 3.9 |
 | API       | NestJS 11.2, nestjs-zod 5.5 + Zod 4.6, Better Auth 1.7.4, jose 6, @node-rs/argon2, aws4fetch 1.0 (R2 photos)   |
 | Data      | drizzle-orm 0.45.2 on Neon Postgres 18.6 (Frankfurt)                                                           |
-| Tablet    | Expo SDK 57 (RN 0.86.3, React 19.2.3), op-sqlite 18.2.1                                                        |
+| Tablet    | Expo SDK 57 (RN 0.86.3, React 19.2.3), op-sqlite 18.2.1; react-native-web 0.21 for the Windows app             |
+| Windows   | Electron 45.7.0 (`node:sqlite`, `safeStorage`), electron-builder 26.18.0 (NSIS installer)                      |
 | Web       | Vite 8 + React 19, React Router 7, TanStack Query 5 (dashboard, admin), Next 16.3 (storefront), Tailwind 4     |
 
 ## Layout
@@ -122,6 +125,7 @@ apps/dashboard      Vite React dashboard              → apps/dashboard/AGENTS.
 apps/storefront     Next.js online store              → apps/storefront/AGENTS.md
 apps/landing        Next.js landing page (Brixx's own site) → apps/landing/AGENTS.md
 apps/admin          Vite React admin console (Brixx team) → apps/admin/AGENTS.md
+apps/desktop        Electron Windows app (runs apps/mobile's web build) → apps/desktop/AGENTS.md
 packages/db         Drizzle schema, migrations, RLS   → packages/db/AGENTS.md
 packages/shared     money, pricing, order rules, capabilities, sync command schemas
 packages/api-client generated OpenAPI types + createApiClient()
@@ -166,6 +170,7 @@ On this Windows machine, `pnpm` works in PowerShell. **In Git Bash the global `p
 - **Photos** (menu items, the store's cover and logo) are kept in Cloudflare R2, bucket `plateraa-photos`, through the API. They need the `R2_*` settings (see `.env.example`) in `.env` and on Render; without them, uploads are refused and everything else works. `pnpm --filter @brixx/api photos:check` tests the keys without printing them. See `apps/api/AGENTS.md`.
 - **Logo and icons:** the source is `public/images/brixx-logo.png` (the user's Brixx logo, 23 Oct: the orange B mark with "brixx" beside it, on a transparent background). `pnpm brand:assets` (`scripts/brand-assets.mjs`, with `sharp`) rebuilds every icon from it: the tablet's app icon, Android adaptive icon and splash, the dashboard's and the admin console's favicons and logo, and the store's and landing page's. It rebuilds rather than scales: a clean orange rounded square (the logo's measured orange, `#FE5701`) with the B lifted out and set in white. The whole logo, trimmed, is `wordmark.png` for the places the name is spelled out (the landing page's header and footer, the dashboard's sign-in pages). The B alone in orange (`apps/landing/assets/mark.png`) stands on black in the landing page's share picture (`app/opengraph-image.tsx`). `public/images/brixx-logo-glow.png` (the B glowing on black) is kept for reference but not used: its glow is stored as see-through pixels. Run the script again whenever the logo changes; the tablet then needs a new EAS build.
 - **API client**, regenerated after API changes: `pnpm --filter @brixx/api openapi`, then `pnpm --filter @brixx/api-client generate`.
+- **Windows app:** `pnpm --filter @brixx/desktop start` (after `pnpm --filter @brixx/mobile export:web`); the installer with `pnpm --filter @brixx/desktop package:win`. See `apps/desktop/AGENTS.md`.
 - **Tablet:** `pnpm --filter @brixx/mobile start`. Native changes need a new EAS build (see `apps/mobile/AGENTS.md`). EAS CLI: `npx eas-cli@latest …` (the package is `eas-cli`, not `eas`).
 - **Running the API:** `pnpm --filter @brixx/api dev`. Swagger is at `http://localhost:3000/api/docs`.
 

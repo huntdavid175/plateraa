@@ -6,6 +6,7 @@ packages:
 onlyBuiltDependencies:
   - '@nestjs/core'
   - '@swc/core'
+  - electron
   - better-sqlite3
   - esbuild
   - sharp

@@ -1,4 +1,3 @@
-import { open } from '@op-engineering/op-sqlite';
 import { useState } from 'react';
 import {
   PermissionsAndroid,
@@ -12,6 +11,8 @@ import EscPosBluetooth, {
   type PairedPrinter,
 } from '../modules/escpos-bt/src/EscPosBluetoothModule';
 import BrixxCrypto from '../modules/brixx-crypto/src/BrixxCryptoModule';
+import { localDriver } from '../src/offline/local-driver';
+import { Database } from '../src/offline/sql';
 import { Receipt } from '../src/printing/escpos';
 import { Button } from '../src/ui/Button';
 import { Header } from '../src/ui/Header';
@@ -29,19 +30,21 @@ const PIN_VERIFIER =
 type Log = (line: string) => void;
 
 async function testDatabase(log: Log) {
-  const db = open({ name: 'spike.sqlite' });
-  await db.execute('DROP TABLE IF EXISTS spike_orders');
-  await db.execute('CREATE TABLE spike_orders (id TEXT PRIMARY KEY, total INTEGER NOT NULL)');
+  const db = new Database(localDriver('spike.sqlite'));
+  await db.run('DROP TABLE IF EXISTS spike_orders');
+  await db.run('CREATE TABLE spike_orders (id TEXT PRIMARY KEY, total INTEGER NOT NULL)');
   const started = Date.now();
   await db.transaction(async (tx) => {
     for (let i = 0; i < 2000; i++) {
-      await tx.execute('INSERT INTO spike_orders (id, total) VALUES (?, ?)', [`order-${i}`, 4500]);
+      await tx.run('INSERT INTO spike_orders (id, total) VALUES (?, ?)', [`order-${i}`, 4500]);
     }
   });
   const took = Date.now() - started;
-  const { rows } = await db.execute('SELECT count(*) AS n, sum(total) AS total FROM spike_orders');
-  log(`Wrote 2,000 orders in ${took} ms; read back ${rows[0]?.n} rows totalling ${rows[0]?.total}`);
-  await db.execute('DROP TABLE spike_orders');
+  const totals = await db.get<{ n: number; total: number }>(
+    'SELECT count(*) AS n, sum(total) AS total FROM spike_orders',
+  );
+  log(`Wrote 2,000 orders in ${took} ms; read back ${totals?.n} rows totalling ${totals?.total}`);
+  await db.run('DROP TABLE spike_orders');
   db.close();
 }
 

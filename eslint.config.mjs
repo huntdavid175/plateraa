@@ -15,6 +15,7 @@ export default defineConfig([
       '**/coverage/**',
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
+      'apps/desktop/release/**',
       'packages/api-client/src/schema.ts',
       // Skills installed as-is from their source (impeccable ships its own scripts).
       '.claude/skills/**',

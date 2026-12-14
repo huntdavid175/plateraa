@@ -13,6 +13,7 @@ The counter app. It runs on the vendor's own budget Android tablet (8–10", **l
 - **Native changes need a new build**: anything in `modules/`, new native dependencies, or `app.json` plugins/permissions. From `apps/mobile`: `npx eas-cli@latest build --profile development --platform android --non-interactive --no-wait`, then `npx eas-cli@latest build:view <id>` until FINISHED. The user installs the APK from the build page.
 - EAS project `@huntdavid175/plateraa`; profiles in `eas.json` (development / preview = internal APK, production = AAB). Android package `com.brixx.pos` (permanent once on Google Play). Keystore is managed by EAS.
 - `pnpm --filter @brixx/mobile typecheck`; `npx expo-doctor` from `apps/mobile` should stay 21/21.
+- **The same app runs on Windows** (14 Dec): `pnpm --filter @brixx/mobile export:web` builds it for the web (`dist`, `web.output` "single"), and `apps/desktop` runs that in Electron. Each Android-only part has a `.web.ts` twin; anything new that uses a native module needs one too, or the whole web bundle fails to load. See `apps/desktop/AGENTS.md`.
 
 ## Native modules (local Expo modules, Kotlin, autolinked from `modules/`)
 
@@ -99,7 +100,7 @@ The counter app. It runs on the vendor's own budget Android tablet (8–10", **l
 ## Offline engine (`src/offline`)
 
 - `schema.ts`: the local tables, mirroring what `GET /sync/pull` sends (never cost prices), plus `outbox`, `row_locks`, `shadows` and `meta`. `MIGRATIONS` are frozen: add an entry, never edit one that has shipped.
-- `sql.ts`: `SqlDriver` (runs one statement) and `Database` (one statement at a time, `transaction()`). Inside a transaction use only `tx`, or it waits forever. `op-sqlite.ts` is the tablet's driver; `testing/node-sqlite.ts` is Node's built-in SQLite for tests.
+- `sql.ts`: `SqlDriver` (runs one statement) and `Database` (one statement at a time, `transaction()`). Inside a transaction use only `tx`, or it waits forever. `local-driver.ts` opens a SQLite file on the device (op-sqlite, `op-sqlite.ts`; the Windows app's twin is `local-driver.web.ts`); `testing/node-sqlite.ts` is Node's built-in SQLite for tests.
 - `commands.ts`: each sync command applied locally, mirroring `apps/api/src/sync/handlers`. **When a server handler changes, change its twin here.** It throws `LocalRejection` for what the server would refuse, so nothing is saved.
 - `store.ts`: the first time an unconfirmed command touches a row, the row is locked and the server's version kept as its shadow; pulled updates to a locked row go into the shadow. Once the command is confirmed and pulled back, the shadow replaces the row. If it's refused, every shadow is restored and the waiting commands applied again (`rebuild`). `provisionalSql()` tells a screen which rows are still provisional.
 - `engine.ts`: `SyncEngine`: `record(type, payload, staffId)`, `syncNow()`, `followUp(done)` (check back every 3 s, not 30, until `done`, for a minute at most), `start()` / `stop()` / `setForeground()`, `needsAttention()` / `dismiss()`, and `subscribe()` (screens use `useEngineState()` from `src/tablet/TabletProvider.tsx`). Each cycle pushes (≤50 at a time, in order) and then pulls; cycles never overlap.
