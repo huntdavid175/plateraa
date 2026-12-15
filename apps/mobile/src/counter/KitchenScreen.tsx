@@ -1,6 +1,6 @@
 import type { Station } from '@brixx/shared';
 import { useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { problemText } from '../tablet/api';
 import { Button } from '../ui/Button';
 import { Chip, Segmented } from '../ui/controls';
@@ -16,6 +16,19 @@ import { TYPE_LABELS, nextStepLabel } from './words';
 type View_ = 'cooking' | 'ready';
 
 const LATE_WORDS = { normal: null, amber: 'getting late', red: 'late' } as const;
+
+/**
+ * The Windows app's kitchen is denser, like Toast's and Otter's kitchen screens (15 Dec, user
+ * request): smaller tickets about 300 wide, as many across as fit (three from about 1,000 wide,
+ * four at 1,280). The tablet keeps its big cards, read from two metres.
+ */
+const COMPACT = Platform.OS === 'web';
+const COMPACT_CARD = 300;
+
+function columnsFor(width: number): number {
+  if (!COMPACT) return width >= 1100 ? 3 : 2;
+  return Math.max(2, Math.floor((width - space.md * 2 + space.sm) / (COMPACT_CARD + space.sm)));
+}
 
 /**
  * The kitchen's view, readable from two metres: big order numbers and lines, a running time
@@ -45,9 +58,11 @@ export function KitchenScreen({
       station === 'ALL' ||
       order.lines.some((line) => line.station === station),
   );
-  const columns = width >= 1100 ? 3 : 2;
+  const columns = columnsFor(width);
+  const edge = COMPACT ? space.md : space.lg;
+  const gap = COMPACT ? space.sm : space.md;
   const cardWidth =
-    width > 0 ? Math.floor((width - space.lg * 2 - space.md * (columns - 1)) / columns) : undefined;
+    width > 0 ? Math.floor((width - edge * 2 - gap * (columns - 1)) / columns) : undefined;
 
   const step = async (order: QueueOrder) => {
     setBusyId(order.id);
@@ -61,8 +76,8 @@ export function KitchenScreen({
   };
 
   return (
-    <View style={styles.screen} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      <View style={styles.bar}>
+    <View style={styles.screen}>
+      <View style={[styles.bar, COMPACT && compact.bar]}>
         <Segmented
           options={[
             { value: 'cooking', label: `Cooking ${cooking.length}` },
@@ -88,103 +103,128 @@ export function KitchenScreen({
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.grid}>
-        {shown.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>
-              {view === 'cooking' ? 'Nothing to cook right now' : 'Nothing waiting to go out'}
-            </Text>
-            <Text style={styles.emptyHint}>
-              {view === 'cooking'
-                ? 'Orders show up here as soon as they can be cooked.'
-                : 'Orders marked ready wait here until they’re handed over.'}
-            </Text>
-          </View>
-        ) : (
-          shown.map((order) => {
-            const since = view === 'cooking' ? kitchenSince(order) : order.created_at_device;
-            const late = urgency(since, order.prepMinutes, now);
-            const lines =
-              view === 'cooking' && station !== 'ALL'
-                ? order.lines.filter((line) => line.station === station)
-                : order.lines;
-            const next = nextStepLabel(order.status, order.type);
-            return (
-              <View
-                key={order.id}
-                style={[styles.card, cardWidth ? { width: cardWidth } : styles.cardFallback]}
-              >
+      <ScrollView>
+        {/* Measured inside the scroll area, so a scrollbar (Windows shows one) is left out and the
+            last card of a row doesn't wrap onto the next. */}
+        <View
+          style={[styles.grid, COMPACT && compact.grid]}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        >
+          {shown.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>
+                {view === 'cooking' ? 'Nothing to cook right now' : 'Nothing waiting to go out'}
+              </Text>
+              <Text style={styles.emptyHint}>
+                {view === 'cooking'
+                  ? 'Orders show up here as soon as they can be cooked.'
+                  : 'Orders marked ready wait here until they’re handed over.'}
+              </Text>
+            </View>
+          ) : (
+            shown.map((order) => {
+              const since = view === 'cooking' ? kitchenSince(order) : order.created_at_device;
+              const late = urgency(since, order.prepMinutes, now);
+              const lines =
+                view === 'cooking' && station !== 'ALL'
+                  ? order.lines.filter((line) => line.station === station)
+                  : order.lines;
+              const next = nextStepLabel(order.status, order.type);
+              return (
                 <View
-                  style={[
-                    styles.cardHead,
-                    late === 'amber' && styles.headAmber,
-                    late === 'red' && styles.headRed,
-                  ]}
+                  key={order.id}
+                  style={[styles.card, cardWidth ? { width: cardWidth } : styles.cardFallback]}
                 >
-                  <Text style={styles.number}>{order.display_number}</Text>
-                  <View style={styles.from}>
-                    {isFromElsewhere(order.source) && (
-                      <SourceMark source={order.source} size={40} />
-                    )}
-                    <Text style={styles.source} numberOfLines={1}>
-                      {TYPE_LABELS[order.type]}
+                  <View
+                    style={[
+                      styles.cardHead,
+                      COMPACT && compact.cardHead,
+                      late === 'amber' && styles.headAmber,
+                      late === 'red' && styles.headRed,
+                    ]}
+                  >
+                    <Text style={[styles.number, COMPACT && compact.number]}>
+                      {order.display_number}
                     </Text>
-                  </View>
-                  <View style={styles.time}>
-                    <Text
-                      style={[
-                        styles.minutes,
-                        late === 'amber' && styles.amberText,
-                        late === 'red' && styles.redText,
-                      ]}
-                    >
-                      {minutesSince(since, now)} min
-                    </Text>
-                    {LATE_WORDS[late] && (
+                    <View style={[styles.from, COMPACT && compact.from]}>
+                      {isFromElsewhere(order.source) && (
+                        <SourceMark source={order.source} size={COMPACT ? 26 : 40} />
+                      )}
+                      <Text style={[styles.source, COMPACT && compact.source]} numberOfLines={1}>
+                        {TYPE_LABELS[order.type]}
+                      </Text>
+                    </View>
+                    <View style={styles.time}>
                       <Text
                         style={[
-                          styles.lateWord,
+                          styles.minutes,
+                          COMPACT && compact.minutes,
                           late === 'amber' && styles.amberText,
                           late === 'red' && styles.redText,
                         ]}
                       >
-                        {LATE_WORDS[late]}
+                        {minutesSince(since, now)} min
                       </Text>
-                    )}
+                      {LATE_WORDS[late] && (
+                        <Text
+                          style={[
+                            styles.lateWord,
+                            COMPACT && compact.lateWord,
+                            late === 'amber' && styles.amberText,
+                            late === 'red' && styles.redText,
+                          ]}
+                        >
+                          {LATE_WORDS[late]}
+                        </Text>
+                      )}
+                    </View>
                   </View>
-                </View>
-                <View style={styles.lines}>
-                  {lines.map((line) => {
-                    const extras = extrasText(line);
-                    return (
-                      <View key={line.id} style={styles.lineRow}>
-                        <Text style={styles.qty}>{line.quantity}×</Text>
-                        <View style={styles.grow}>
-                          <Text style={styles.line}>
-                            {line.name}
-                            {line.variant_name ? ` (${line.variant_name})` : ''}
-                          </Text>
-                          {extras ? <Text style={styles.extras}>{extras}</Text> : null}
-                          {line.note ? <Text style={styles.lineNote}>“{line.note}”</Text> : null}
+                  <View style={[styles.lines, COMPACT && compact.lines]}>
+                    {lines.map((line) => {
+                      const extras = extrasText(line);
+                      return (
+                        <View key={line.id} style={[styles.lineRow, COMPACT && compact.lineRow]}>
+                          <Text style={[styles.qty, COMPACT && compact.qty]}>{line.quantity}×</Text>
+                          <View style={styles.grow}>
+                            <Text style={[styles.line, COMPACT && compact.line]}>
+                              {line.name}
+                              {line.variant_name ? ` (${line.variant_name})` : ''}
+                            </Text>
+                            {extras ? (
+                              <Text style={[styles.extras, COMPACT && compact.extras]}>
+                                {extras}
+                              </Text>
+                            ) : null}
+                            {line.note ? (
+                              <Text style={[styles.lineNote, COMPACT && compact.lineNote]}>
+                                “{line.note}”
+                              </Text>
+                            ) : null}
+                          </View>
                         </View>
-                      </View>
-                    );
-                  })}
-                  {order.note ? <Text style={styles.lineNote}>{order.note}</Text> : null}
-                </View>
-                {next && (
-                  <View style={styles.cardFoot}>
-                    <Button
-                      label={next}
-                      onPress={() => void step(order)}
-                      busy={busyId === order.id}
-                    />
+                      );
+                    })}
+                    {order.note ? (
+                      <Text style={[styles.lineNote, COMPACT && compact.lineNote]}>
+                        {order.note}
+                      </Text>
+                    ) : null}
                   </View>
-                )}
-              </View>
-            );
-          })
-        )}
+                  {next && (
+                    <View style={[styles.cardFoot, COMPACT && compact.cardFoot]}>
+                      <Button
+                        label={next}
+                        size={COMPACT ? 'md' : 'lg'}
+                        onPress={() => void step(order)}
+                        busy={busyId === order.id}
+                      />
+                    </View>
+                  )}
+                </View>
+              );
+            })
+          )}
+        </View>
       </ScrollView>
     </View>
   );
@@ -262,4 +302,23 @@ const styles = themedStyles(() => ({
     paddingVertical: 2,
     marginTop: 4,
   },
+}));
+
+/** The Windows app's denser tickets (see COMPACT): the same card, smaller. */
+const compact = themedStyles(() => ({
+  bar: { paddingHorizontal: space.md, paddingVertical: space.sm + 4 },
+  grid: { gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.md },
+  cardHead: { gap: space.sm, paddingHorizontal: 12, paddingVertical: 6 },
+  number: { fontSize: 22, lineHeight: 28 },
+  from: { gap: 6 },
+  source: { fontSize: 13 },
+  minutes: { fontSize: 15 },
+  lateWord: { fontSize: 11 },
+  lines: { gap: 6, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 },
+  lineRow: { gap: 6 },
+  qty: { minWidth: 26, fontSize: 15, lineHeight: 20 },
+  line: { fontSize: 15, lineHeight: 20 },
+  extras: { fontSize: 13 },
+  lineNote: { fontSize: 12, marginTop: 2 },
+  cardFoot: { paddingHorizontal: 12, paddingBottom: 12 },
 }));

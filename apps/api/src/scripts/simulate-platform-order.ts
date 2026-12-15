@@ -41,6 +41,11 @@ import type { HandlerContext } from '../sync/sync.types';
  *
  *   pnpm --filter @brixx/api simulate:platform-order "Test Chop Bar"
  *   pnpm --filter @brixx/api simulate:platform-order "Test Chop Bar" --from chowdeck --pickup
+ *   pnpm --filter @brixx/api simulate:platform-order "Test Chop Bar" --every-item
+ *
+ * `--every-item` puts one of everything on sale on the order (a long ticket, for trying how the
+ * tablet lays one out), rather than one to three items at random. Items whose extras must be
+ * chosen are left out either way.
  *
  * The tablet shows it at its next sync (every 30 seconds, or at once from More → Sync now).
  */
@@ -105,13 +110,14 @@ async function main() {
   if (!(fromWord in PLATFORMS)) throw new Error('--from takes bolt, chowdeck, menufinder or ryno');
   const platform = PLATFORMS[fromWord as keyof typeof PLATFORMS];
   const type: OrderType = args.includes('--pickup') ? 'PICKUP' : 'DELIVERY';
+  const everyItem = args.includes('--every-item');
   const fromAt = args.indexOf('--from');
   const wanted = args
     .filter((arg, index) => !arg.startsWith('--') && !(fromAt >= 0 && index === fromAt + 1))[0]
     ?.trim();
   if (!wanted) {
     throw new Error(
-      'Say which business: simulate:platform-order "<business name or slug>" [--from bolt|chowdeck|menufinder|ryno] [--pickup]',
+      'Say which business: simulate:platform-order "<business name or slug>" [--from bolt|chowdeck|menufinder|ryno] [--pickup] [--every-item]',
     );
   }
 
@@ -179,7 +185,9 @@ async function main() {
           and(eq(itemChannelPrices.source, platform.source), isNull(itemChannelPrices.deletedAt)),
         );
 
-      const chosen = shuffled(candidates).slice(0, 1 + randomInt(Math.min(3, candidates.length)));
+      const chosen = everyItem
+        ? candidates
+        : shuffled(candidates).slice(0, 1 + randomInt(Math.min(3, candidates.length)));
       const lines: Line[] = chosen.map((item) => {
         const variant = variants
           .filter((row) => row.itemId === item.id)
@@ -191,7 +199,7 @@ async function main() {
           lineId: ulid(),
           itemId: item.id,
           ...(variant ? { variantId: variant.id } : {}),
-          quantity: randomInt(4) === 0 ? 2 : 1,
+          quantity: !everyItem && randomInt(4) === 0 ? 2 : 1,
           unitPrice: platformPrice ?? variant?.price ?? item.price,
           modifiers: [],
         };
