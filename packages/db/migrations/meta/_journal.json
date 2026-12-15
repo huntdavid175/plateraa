@@ -162,6 +162,13 @@
       "when": 1797060603053,
       "tag": "0022_delivery_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797319737564,
+      "tag": "0023_tablet_removed",
+      "breakpoints": true
     }
   ]
 }

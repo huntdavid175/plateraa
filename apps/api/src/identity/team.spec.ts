@@ -108,4 +108,25 @@ describe.skipIf(!hasDatabase())('staff and tablets from the dashboard (against N
     const after = (await asOwner(request(server()).get('/api/devices')).expect(200)).body;
     expect(after[0]).toMatchObject({ signedOut: true });
   });
+
+  it('removes a signed-out tablet from the list, and only a signed-out one', async () => {
+    // A second tablet, still signed in: it can't be removed yet.
+    const second = await asOwner(request(server()).post('/api/devices/register'))
+      .send({ tenantId: vendor.tenantId, name: 'Back counter' })
+      .expect(201);
+    const secondId: string = second.body.device.id;
+    await asOwner(request(server()).delete(`/api/devices/${secondId}`)).expect(409);
+
+    // The first was signed out above, so it goes.
+    await asOwner(request(server()).delete(`/api/devices/${vendor.deviceId}`)).expect(204);
+    await asOwner(request(server()).delete(`/api/devices/${vendor.deviceId}`)).expect(404);
+    const left = (await asOwner(request(server()).get('/api/devices')).expect(200)).body;
+    expect(left).toEqual([expect.objectContaining({ id: secondId, code: 'B' })]);
+
+    // Its letter isn't handed out again: a new tablet gets the next one.
+    const third = await asOwner(request(server()).post('/api/devices/register'))
+      .send({ tenantId: vendor.tenantId, name: 'Kitchen' })
+      .expect(201);
+    expect(third.body.device.code).toBe('C');
+  });
 });

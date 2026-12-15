@@ -25,6 +25,7 @@ import {
   fetchTablets,
   fetchTeam,
   refreshTeam,
+  removeTablet,
   resetPin,
   setRevenueVisibility,
   signOutTablet,
@@ -250,6 +251,11 @@ function TabletCard({ tablet }: { tablet: Tablet }) {
     mutationFn: signOutTablet,
     onSuccess: refreshTeam,
   });
+  const removing = useMutation({
+    meta: { ok: 'Tablet removed' },
+    mutationFn: removeTablet,
+    onSuccess: refreshTeam,
+  });
   const online =
     !tablet.signedOut &&
     tablet.lastSeenAt !== null &&
@@ -312,6 +318,21 @@ function TabletCard({ tablet }: { tablet: Tablet }) {
           <p className="mt-2 text-xs text-muted-foreground">
             It stops syncing at once. Anything it hasn’t uploaded stays on it, and it has to be set
             up again.
+          </p>
+        </div>
+      )}
+      {tablet.signedOut && (
+        <div className="mt-auto">
+          <ConfirmMorph
+            label="Remove"
+            prompt={`Remove ${tablet.name}?`}
+            confirmLabel="Remove"
+            pendingLabel="Removing"
+            doneLabel="Removed"
+            onConfirm={() => removing.mutateAsync(tablet.id)}
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            No longer using it? It comes off this list. Its orders and drawer closes keep its name.
           </p>
         </div>
       )}

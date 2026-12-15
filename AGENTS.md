@@ -73,7 +73,7 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
   - `pnpm --filter @brixx/admin dev` on http://localhost:5174 (`?preview` for sample data, no login). Deployed at `https://brixxsuperadmin.vercel.app`.
   - The first Admin is stackavenue@gmail.com (Fawaz Dogbe), on `dev` only so far.
 - **The Windows app** (14 Dec, user request; plan.md, Later releases): `apps/desktop`, the tablet app built for the web and run in Electron, so there's one set of screens. Its Android-only parts have `.web.ts` twins (SQLite through the main process, Web Crypto for PINs, Windows encryption for the saved details), and API calls pass through the main process so Render needs no change. The installer builds (`package:win`); not yet tried against a real business. See `apps/desktop/AGENTS.md`.
-- **Next toward R1a** (`plan.md` Phase 4): a performance check on a 2–3 GB budget tablet, the APK size, the R1a definition of done, and moving Render to the `production` branch before installing at the first vendors. On `production`, every migration through 0022 (`db:migrate:production`; the admin console needs 0016) and its first Admin again (`admin:grant <email> ADMIN "Name" --production`).
+- **Next toward R1a** (`plan.md` Phase 4): a performance check on a 2–3 GB budget tablet, the APK size, the R1a definition of done, and moving Render to the `production` branch before installing at the first vendors. On `production`, every migration through 0023 (`db:migrate:production`; the admin console needs 0016) and its first Admin again (`admin:grant <email> ADMIN "Name" --production`).
 - Founder tasks (Moolre, lawyer, printers, domain, Play Console) are Phase 0 in `plan.md`.
 
 ## Working with the user

@@ -1,6 +1,8 @@
 import {
   Body,
+  ConflictException,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   HttpCode,
@@ -189,7 +191,11 @@ export class DevicesService {
       this.database.db,
       actor.tenantId,
       async (tx) => ({
-        rows: await tx.select().from(devices).orderBy(asc(devices.code)),
+        rows: await tx
+          .select()
+          .from(devices)
+          .where(isNull(devices.removedAt))
+          .orderBy(asc(devices.code)),
         open: await tx
           .select({ deviceId: shifts.deviceId })
           .from(shifts)
@@ -254,6 +260,31 @@ export class DevicesService {
     });
   }
 
+  /**
+   * Takes a tablet that's no longer used off the list. It must be signed out first, so removing
+   * never stops a working tablet. The row stays: its orders, drawer closes and audit trail still
+   * name it, and its letter isn't given to a new tablet.
+   */
+  async remove(actor: Actor, deviceId: string) {
+    await withTenant(this.database.db, actor.tenantId, async (tx) => {
+      const [found] = await tx
+        .select({ name: devices.name, revokedAt: devices.revokedAt })
+        .from(devices)
+        .where(and(eq(devices.id, deviceId), isNull(devices.removedAt)));
+      if (!found) throw new NotFoundException('That tablet is already removed, or not here');
+      if (!found.revokedAt) throw new ConflictException('Sign the tablet out before removing it');
+      await tx.update(devices).set({ removedAt: new Date() }).where(eq(devices.id, deviceId));
+      await recordAudit(tx, {
+        tenantId: actor.tenantId,
+        actorStaffId: actor.staffId,
+        action: 'device.removed',
+        entityType: 'device',
+        entityId: deviceId,
+        after: { name: found.name },
+      });
+    });
+  }
+
   /** Staff who can unlock this tablet, with the offline PIN checks it needs. */
   async roster(device: DeviceContext) {
     return withTenant(this.database.db, device.tenantId, (tx) =>
@@ -297,6 +328,15 @@ export class DevicesController {
   @ApiNoContentResponse()
   async signOut(@CurrentActor() actor: Actor, @Param('id') id: string) {
     await this.devicesService.signOut(actor, id);
+  }
+
+  @Delete(':id')
+  @Authorized('devices.manage')
+  @ApiBearerAuth()
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async remove(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    await this.devicesService.remove(actor, id);
   }
 
   @Get('current/staff')

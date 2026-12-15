@@ -13,7 +13,7 @@ NestJS 11 (not 12: nestjs-zod 5.5 needs `@nestjs/common` ^11), CommonJS, built w
     - `GET /api/staff` returns the team, never PINs;
     - `PUT /api/staff/:id` changes a name, role or switched on/off, and `seesRevenue` (owner only). Ranks apply;
     - `PUT /api/staff/revenue-visibility` sets who sees sales totals by role (owner only);
-    - `GET /api/devices` lists the tablets, and `POST /api/devices/:id/sign-out` signs one out (`devices.manage`).
+    - `GET /api/devices` lists the tablets, `POST /api/devices/:id/sign-out` signs one out, and `DELETE /api/devices/:id` takes a signed-out one off the list (409 while it's still signed in; `devices.removed_at`, the row kept; audited `device.removed`). All `devices.manage`. Removed tablets are left out of the admin console's tablets too.
     - `Directories.deviceByToken` stamps `devices.last_seen_at`, at most once a minute.
   - `me.ts`: `GET /api/me/context`, the dashboard's "who am I". It returns the person's name, role and permissions, and the business in `x-tenant-id`.
   - Guards in `identity/guards.ts`: `@Authorized(...capabilities)` (works for tablet PIN sessions and dashboard logins; permissions re-read every request), `@CurrentActor()`, `@CurrentDevice()`, `@CurrentUser()`.

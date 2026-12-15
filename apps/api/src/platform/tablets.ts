@@ -48,7 +48,7 @@ export async function platformTablets(tx: Tx, tenantId?: string): Promise<Platfo
       (select count(*)::int from sync_commands c where c.device_id = d.id
          and c.status = 'REJECTED' and c.created_at > now() - interval '24 hours') as refused
     from devices d join tenants t on t.id = d.tenant_id
-    where true ${only}
+    where d.removed_at is null ${only}
     order by t.name, d.code`);
 
   const iso = (at: Date | string | null) => (at ? new Date(at).toISOString() : null);

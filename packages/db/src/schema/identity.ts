@@ -83,6 +83,11 @@ export const devices = pgTable(
     /** Uploads since that finished sync. Many in a row means it's online but stuck. */
     pushesSinceSync: integer().notNull().default(0),
     revokedAt: timestamp({ withTimezone: true }),
+    /**
+     * Removed from the dashboard's list once it's no longer used (signed out first). The row stays:
+     * its orders, drawer closes and audit trail still name it, and its letter isn't reused.
+     */
+    removedAt: timestamp({ withTimezone: true }),
     ...timestamps(),
   },
   (t) => [index('devices_tenant').on(t.tenantId)],

@@ -34,6 +34,10 @@ export type Tablet = Awaited<ReturnType<typeof fetchTablets>>[number];
 export const signOutTablet = (id: string) =>
   call(api.POST('/api/devices/{id}/sign-out', { params: { path: { id } } }));
 
+/** Takes a signed-out tablet off the list. Its orders and drawer closes keep its name. */
+export const removeTablet = (id: string) =>
+  call(api.DELETE('/api/devices/{id}', { params: { path: { id } } }));
+
 /**
  * After a change on the Staff page, the team and the tablets load again, and the signed-in
  * person's permissions, which may have changed. A mutation's onSuccess returns this, so switches

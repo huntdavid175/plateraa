@@ -98,7 +98,7 @@ The web dashboard for owners and managers (plan.md §3.1). It uses:
   - Staff (`StaffPage`):
     - the team, with Add and Edit dialogs (PINs typed twice and checked with `pinProblem`, never shown);
     - the owner's "Who sees sales totals" switches;
-    - the Tablets card, with sign out.
+    - the Tablets card, with sign out, and Remove on a signed-out tablet (15 Dec, user request) to take one that's no longer used off the list.
   - Reports (`ReportsPage`, needs `reports.revenue.view`): the last 7 days, this month, last month, or "Pick days" (up to 92), kept in the address (`?range=pick&from=&to=`). Picked days are one calendar, Arc's date range picker (`PickedDays` in `components/app/day-range.tsx`, also on Cash and Expenses; 28 Nov, user request: the From and To fields wrapped onto their own lines): it sits beside the four buttons, opens two months (one on a phone) with Today, Yesterday and Last 14, 30 and 90 days, and changes the days on Apply. `date-range-picker` was copied from the registry as is: the shadcn CLI stopped to ask about overwriting `lib/motion-tokens.ts`, which differs only by a comment. It shows:
     - totals and a profit-and-loss;
     - busy hours: the orders taken in each hour, added up over the days;
