@@ -53,6 +53,7 @@ import {
 import { cn } from '@/lib/utils';
 import { ApiError } from '../lib/api';
 import { fetchRefundsOwed } from '../lib/orders';
+import { fetchTablets } from '../lib/team';
 import { signOutAndForget, useBusinesses, useContextQuery, type Me } from '../lib/query';
 import { session, useSession } from '../lib/session';
 import { setTheme, useThemeChoice } from '../lib/theme';
@@ -127,7 +128,14 @@ const NAV: NavGroup[] = [
   {
     label: 'Business',
     items: [
-      { to: '/staff', label: 'Staff', Icon: UserCog, needs: 'staff.manage' },
+      {
+        to: '/staff',
+        label: 'Staff',
+        Icon: UserCog,
+        needs: 'staff.manage',
+        countWords: (count) =>
+          count === 1 ? '1 tablet needs a look' : `${count} tablets need a look`,
+      },
       { to: '/settings', label: 'Settings', Icon: Settings },
     ],
   },
@@ -146,9 +154,10 @@ const ICON = { size: 18, strokeWidth: 1.75, 'aria-hidden': true } as const;
 type NavCounts = Record<string, number>;
 
 /**
- * Refunds owed, for the red count on Refunds. The same query as Home's and the Refunds page's, so
- * recording a refund there updates the count at once; checked every minute, as a tablet can cancel
- * a paid order at any time.
+ * Refunds owed, for the red count on Refunds, and tablets with a warning, for the one on Staff.
+ * The same queries as Home's and those pages', so recording a refund or signing a tablet out
+ * updates the count at once; checked every minute, as a tablet can cancel a paid order or go
+ * quiet at any time.
  */
 function useNavCounts(me: Me): NavCounts {
   const { tenantId } = useSession();
@@ -158,7 +167,16 @@ function useNavCounts(me: Me): NavCounts {
     enabled: me.capabilities.includes('refunds.record'),
     refetchInterval: 60_000,
   });
-  return { '/refunds': owed.data?.length ?? 0 };
+  const tablets = useQuery({
+    queryKey: ['tablets', tenantId],
+    queryFn: fetchTablets,
+    enabled: me.capabilities.includes('devices.manage'),
+    refetchInterval: 60_000,
+  });
+  return {
+    '/refunds': owed.data?.length ?? 0,
+    '/staff': tablets.data?.filter((tablet) => tablet.alerts.length > 0).length ?? 0,
+  };
 }
 
 /** The red count itself: 1 to 99, then 99+. Its words are said by the link, not by it. */
