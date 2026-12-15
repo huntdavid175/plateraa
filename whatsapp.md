@@ -6,7 +6,7 @@ How a vendor connects their WhatsApp number to Brixx from the dashboard, through
 
 1. **Order updates**: order received, ready, out for delivery, payment links.
 2. **Marketing**: the owner sends specials and news to customers who agreed to hear from them.
-3. **AI chatbot ordering**: customers order by chatting; an AI assistant takes the order from the live menu, and it lands on the tablet like an online order.
+3. **Ordering**: customers tap through the vendor's menu inside WhatsApp (buttons and a WhatsApp Flow, no AI, nothing typed becomes an order), and the order lands on the tablet like an online order. Guided rather than open-ended since 15 Dec (user decision).
 
 This reverses the settled decision of 13 Sep that WhatsApp isn't an order source.
 
@@ -37,7 +37,7 @@ These take days to weeks, mostly waiting on Meta. They belong in `plan.md` Phase
 3. **Tech Provider sign-up**: App Dashboard → Use cases → Customize for WhatsApp → Continue → accept the Tech Provider terms (Start Onboarding).
 4. **Business verification** of Brixx (documents if Meta can't find the business). App review can't start until this is done.
 5. **App review:**
-   - privacy policy and terms URLs in App Settings, category Messaging. **The landing page has both but isn't deployed yet**, so it needs to go live first, ideally on Brixx's own domain, with the privacy policy covering WhatsApp chats and the AI assistant;
+   - privacy policy and terms URLs in App Settings, category Messaging. **The landing page has both but isn't deployed yet**, so it needs to go live first, ideally on Brixx's own domain, with the privacy policy covering WhatsApp chats and orders;
    - **two screen recordings**: a message sent from our app arriving in WhatsApp (a recording of a test send through Gupshup's API to a test number is accepted), and a message template being created (a recording in WhatsApp Manager is accepted);
    - request **advanced access** to `whatsapp_business_messaging` and `whatsapp_business_management`, then Begin App Review.
 6. **Access verification.** Meta warns that skipping it can break the solution later.
@@ -140,7 +140,7 @@ On a business's page: WhatsApp status, number, mode, the failure step if any, an
 
 ## Order updates
 
-Utility templates, submitted for each vendor when they connect (step 8 above): order received, ready for pickup, out for delivery, payment link, refund on its way. Sent by the same kind of background loop as payment links, from order events the server already records. About **$0.005 each**, and Meta waives its part when the customer's 24-hour chat window is open (always the case for chatbot orders), leaving Gupshup's $0.001.
+Utility templates, submitted for each vendor when they connect (step 8 above): order received, ready for pickup, out for delivery, payment link, refund on its way. Sent by the same kind of background loop as payment links, from order events the server already records. About **$0.005 each**, and Meta waives its part when the customer's 24-hour chat window is open (always the case for orders placed on WhatsApp), leaving Gupshup's $0.001.
 
 - A customer without WhatsApp gets the payment link by Moolre SMS, as now. When a WhatsApp message fails as "not on WhatsApp", fall back to SMS.
 - Walk-in and storefront orders get updates only if the customer gave a number. Order updates count as part of the service, so they don't need marketing consent.
@@ -149,58 +149,81 @@ Utility templates, submitted for each vendor when they connect (step 8 above): o
 
 The owner (or a Manager with a new `marketing.send` capability) writes a message on a new dashboard page, **Customers → Send a message**:
 
-- Pick a kind: _Today's special_, _New on the menu_, _We're open_, _Offer_. Each is a marketing template Brixx wrote and Meta approved for that vendor, with blanks for the item, price, date and an optional photo, and a button to the storefront (or "Order on WhatsApp", which opens a chat with the bot).
+- Pick a kind: _Today's special_, _New on the menu_, _We're open_, _Offer_. Each is a marketing template Brixx wrote and Meta approved for that vendor, with blanks for the item, price, date and an optional photo, and a button to the storefront (or "Order on WhatsApp", which opens a chat with the "Order food" button).
 - Pick who: everyone who agreed, or a group (ordered in the last 30 days, ordered more than 3 times, hasn't ordered in 60 days). The Customers pages already hold who ordered what.
 - See the count and the cost before sending: "Send to 184 customers".
 
 Rules that come with it:
 
-- **Consent first.** Meta only allows marketing to people who agreed. We collect it in three places: a box at storefront checkout ("Send me offers from Auntie Ama's on WhatsApp", unticked), the chatbot asking once after a first order, and customers who message the number and say yes. We store when and where each customer agreed.
+- **Consent first.** Meta only allows marketing to people who agreed. We collect it in three places: a box at storefront checkout ("Send me offers from Auntie Ama's on WhatsApp", unticked), a yes/no button once after a first WhatsApp order, and customers who message the number and say yes. We store when and where each customer agreed.
 - **Stop means stop.** A "STOP" reply, or tapping the template's stop button, takes the customer off at once, for that vendor only.
 - Meta caps how many marketing messages one person gets from all businesses, so some won't be delivered; the dashboard reports sent, delivered and read, not just sent.
 - With coexistence, the app's broadcast lists stop working, so this page takes their place. Worth saying when a vendor connects.
 
 **Cost:** about **$0.0235 per message** ($0.0225 Meta + $0.001 Gupshup). 200 customers is about $4.70, roughly GH₵55, and Brixx's wallet pays it. A free monthly allowance per vendor and paid top-ups after that keep one busy vendor from emptying the wallet (see Decisions).
 
-## AI chatbot ordering
+## Ordering on WhatsApp (guided, no AI)
 
-A customer messages the vendor's number ("Hi, do you have jollof?") and an AI assistant answers for the vendor: shows the menu, takes the order, asks pickup or delivery, quotes the delivery fee, sends a payment link, and confirms. The order lands on the tablet with the online-order chime, the same as a storefront order.
+**Decision (15 Dec, user):** ordering on WhatsApp isn't open-ended. Customers tap through the vendor's menu, and nothing they type ever becomes an order. There's no AI. This replaces the AI chatbot ordering decided on 28 Oct.
+
+### What the customer sees
+
+1. **The customer messages the number** (anything: "hi", "do you have jollof?"). The same reply comes back every time:
+
+   > **Auntie Ama's Kitchen** · Open until 8:00 pm
+   > [Order food] [Track my order] [Talk to us]
+
+2. **"Order food" opens the menu inside WhatsApp** as a WhatsApp Flow, Meta's form screens that open within the chat. Our server fills each screen from the live menu, so it always shows what's sold out and what everything costs right now:
+   - **Items:** by category, with + / − for quantity;
+   - **Extras:** for any item that has them, with the same rules as the storefront's item sheet;
+   - **Pickup or Delivery:** only the order types the vendor offers. Delivery asks for the area (from the vendor's delivery zones, with its fee) and a landmark;
+   - **Check:** the lines and the total, priced by the server, then **Place order**.
+3. **The order is placed** and lands on the tablet with the online-order chime, the same as a storefront order. The chat gets "Order received" with the payment link, or "Pay cash on pickup" where the vendor allows it.
+4. **Updates arrive in the same chat:** paid, ready for pickup, out for delivery.
+
+Other cases:
+
+- **"Track my order"** shows where the customer's latest order stands.
+- **"Talk to us"** turns off the automatic replies in that chat and sends the vendor a note on the tablet and the dashboard. The automatic replies come back after a few hours of quiet, or when the vendor ends the chat.
+- **Anything typed** gets the three buttons again, unless someone from the vendor is handling the chat. Nothing typed is read as an order.
+- **Closed:** the reply says when the store opens next (`opensWords`), and "Order food" is left out until then.
+- **The customer's WhatsApp can't open the Flow** (an old version, or a computer): "Order food" sends the storefront link with `?from=whatsapp` instead.
 
 ### How it works
 
-1. The customer's message comes in through Gupshup's webhook (`modes` includes incoming messages) to `POST /api/whatsapp/webhook`, which checks it really came from Gupshup and answers at once. The work happens in a job.
-2. The job loads that chat (recent messages, the cart so far) and calls Claude with a short system prompt (the vendor's name, hours, order types they offer, the rules below) and **tools**, the only way it touches Brixx:
-   - `show_menu` / `find_item`: the live menu, with sold-out items and the store's hours (`isOpenAt`) respected;
-   - `add_to_cart`, `change_cart`: items, extras and quantities, checked against the menu;
-   - `delivery_quote`: the vendor's delivery zones;
-   - `place_order`: the order, through **the same service the storefront uses**. The server prices it (`priceOrder`), numbers it, applies pay before prep and the vendor's Accept setting, and sends the Moolre payment link (or confirms cash on pickup where the vendor allows it);
-   - `hand_to_person`: stops the bot for this chat and tells the vendor.
-3. Replies go back as ordinary chat messages (no template needed inside the 24-hour window), using WhatsApp's list and button messages for the menu and "Pickup / Delivery", so customers tap more and type less.
-4. The order's source is `WHATSAPP` (removed in migration 0005, comes back), so Reports and Today show it as its own channel.
+1. Incoming messages arrive through Gupshup's webhook (`modes` includes incoming messages) at `POST /api/whatsapp/webhook`. The webhook checks the message really came from Gupshup and answers at once. The work happens in a job.
+2. The job looks only at what the customer tapped: a button, a submitted Flow, or something typed (which always gets the buttons back). No text is interpreted.
+3. **The Flow's screens come from our server** (WhatsApp Flows' data endpoint, `POST /api/whatsapp/flow`): the menu, the extras, the delivery zones and the priced total, each from the same code the storefront uses. Meta encrypts these requests with a key we register, so the endpoint decrypts and encrypts. _To confirm with Gupshup: whether Flows are created and sent through their partner API for each vendor's number._
+4. **Placing the order** goes through **the same service the storefront uses.** The server prices it (`priceOrder`), numbers it, applies pay before prep and the vendor's Accept setting, and sends the Moolre payment link. Nothing in the Flow sets a price; the screens only show what the server worked out.
+5. The order's source is `WHATSAPP` (removed in migration 0005, comes back), so Reports and Today show it as its own channel.
+6. **Every chat is kept with its order**, for support.
 
-### Rules for the bot
+Rules:
 
-- **It never handles money.** It never says an order is paid; only Moolre's status check does, as for every payment link. It can't give discounts or refunds.
-- **It can only offer what's on the menu,** at the menu's price. Nothing it says changes a price; the server prices every order.
-- **It hands over to a person** when the customer asks for one, complains, asks about something outside ordering, or it isn't sure. The vendor gets a note on the tablet and the dashboard.
-- **When the vendor replies themselves, the bot steps back** in that chat for a few hours. With coexistence we see the vendor's replies from the app (`smb_message_echoes`); with a different number, the vendor replies from Brixx (below).
-- Short, friendly replies in the customer's language. Customers will write in English, Pidgin and Twi; we test all three before launch.
-- Every conversation is kept with its order, for support and for checking the bot's work.
+- **Our messages never say an order is paid** until Moolre's status check confirms it, as for every payment link. Nothing on WhatsApp gives discounts or refunds.
+- **When the vendor replies themselves, the automatic replies stop** in that chat for a few hours. With coexistence we see the vendor's replies from the app (`smb_message_echoes`); with a different number, the vendor replies from Brixx (below).
 
 ### Where the vendor sees the chats
 
-- **Kept their number (coexistence):** they see every chat in the WhatsApp Business app as usual, bot replies included, and can jump in from their phone.
-- **Different number:** that number has no app, so Brixx needs a simple **chat inbox** (dashboard first, tablet later) to read chats, take over and reply. This is the biggest extra piece of work, and it's needed anyway for hand-overs.
+- **Kept their number (coexistence):** they see every chat in the WhatsApp Business app as usual, our automatic replies included, and can jump in from their phone.
+- **Different number:** that number has no app, so Brixx needs a simple **chat inbox** (dashboard first, tablet later) to read chats and reply after "Talk to us". This is the biggest extra piece of work.
 
-### Cost per chatbot order
+### If Flows aren't available
 
-A typical order is about 8 messages each way:
+Two fallbacks, both weaker:
 
-- Gupshup: 16 × $0.001 = **$0.016**;
-- Meta: free-form replies are service messages, $0.004 each after the first 1,000 a month: up to **$0.032**;
-- Claude: to measure on real chats; the cheapest model that handles Pidgin and Twi well.
+- **Lists and buttons only:** one message per step (category, item, quantity, extras, pickup or delivery). A list message holds at most 10 rows and a message at most 3 reply buttons, so a bigger menu means a lot of back-and-forth, and more messages to pay for.
+- **"Order food" opens the storefront:** almost no new work, but the customer leaves WhatsApp to order.
 
-So roughly **$0.05 plus the AI**, around GH₵0.60, on an order of maybe GH₵50, where Brixx's 2% would be GH₵1. Thin. Keeping chats short (the menu as one list message, buttons rather than typing) matters as much for cost as for the customer.
+### Cost per WhatsApp order
+
+About 3 messages in (the first message, the submitted Flow, perhaps a tap) and 4 out (the buttons, order received with the link, paid, ready):
+
+- Gupshup: 7 × $0.001 = **$0.007**;
+- Meta: our replies are inside the customer's 24-hour window, service messages at $0.004 each after the first 1,000 a month: up to **$0.016**;
+- no AI cost.
+
+So about **$0.02 an order**, around GH₵0.25, against Brixx's 2% of maybe GH₵1 on a GH₵50 order.
 
 ## What coexistence changes for the vendor
 
@@ -223,12 +246,14 @@ Worth telling vendors before they connect:
 7. How does a vendor disconnect cleanly, and can the number then go back to being app-only?
 8. Do incoming messages and coexistence echoes (`smb_message_echoes`) come through the partner subscription, and in which mode?
 9. Can we send interactive list and button messages through the partner API, and is there an opt-out button for marketing templates?
+10. Can we create, publish and send **WhatsApp Flows** for each vendor's number through the partner API, with our own data endpoint (and its encryption key) behind them? Ordering is built on Flows.
 
 ## Decisions for you
 
-- ~~Which messages we send~~: order updates, marketing and AI chatbot ordering (28 Oct).
+- ~~Which messages we send~~: order updates, marketing and ordering (28 Oct).
+- ~~How ordering works~~: guided, with buttons and a WhatsApp Flow; no AI, nothing typed becomes an order (15 Dec).
 - **Who pays for marketing.** Suggested: a free allowance each month (say 200 messages), then the vendor buys more through Moolre. Without a cap, Brixx pays for every campaign.
 - **Payment links on WhatsApp instead of Moolre SMS** for customers on WhatsApp, SMS as the fallback. Suggested: yes.
-- **Is the chatbot on for every vendor or a paid extra?** At about GH₵0.60 an order plus the AI, it may belong in the paid plan.
-- **Build order.** Suggested: connecting and order updates first, then chatbot ordering with hand-over (and the chat inbox for vendors on a different number), then marketing. Consent collection at storefront checkout should ship with the first step, so there's an audience by the time marketing arrives.
+- **Is WhatsApp ordering on for every vendor or a paid extra?** At about GH₵0.25 an order it can be on for everyone; the paid plan could hold marketing instead.
+- **Build order.** Suggested: connecting and order updates first, then guided ordering with "Talk to us" (and the chat inbox for vendors on a different number), then marketing. Consent collection at storefront checkout should ship with the first step, so there's an audience by the time marketing arrives.
 - **When:** after R1b. The founder tasks above can start now, since Meta's review is the slow part.
