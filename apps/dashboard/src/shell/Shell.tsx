@@ -16,6 +16,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import {
@@ -51,6 +52,7 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { ApiError } from '../lib/api';
+import { fetchRefundsOwed } from '../lib/orders';
 import { signOutAndForget, useBusinesses, useContextQuery, type Me } from '../lib/query';
 import { session, useSession } from '../lib/session';
 import { setTheme, useThemeChoice } from '../lib/theme';
@@ -66,6 +68,8 @@ interface NavItem {
   Icon: LucideIcon;
   /** Hidden from people without this permission (the server refuses them anyway). */
   needs?: Capability;
+  /** For a page that can need someone: its count in words, for screen readers. */
+  countWords?: (count: number) => string;
 }
 
 interface NavGroup {
@@ -109,7 +113,13 @@ const NAV: NavGroup[] = [
     label: 'Money',
     items: [
       { to: '/expenses', label: 'Expenses', Icon: Wallet, needs: 'expenses.manage' },
-      { to: '/refunds', label: 'Refunds', Icon: Undo2, needs: 'refunds.record' },
+      {
+        to: '/refunds',
+        label: 'Refunds',
+        Icon: Undo2,
+        needs: 'refunds.record',
+        countWords: (count) => (count === 1 ? '1 refund owed' : `${count} refunds owed`),
+      },
       { to: '/cash', label: 'Cash', Icon: Coins, needs: 'reports.revenue.view' },
       { to: '/reports', label: 'Reports', Icon: ChartColumn, needs: 'reports.revenue.view' },
     ],
@@ -131,6 +141,46 @@ const BOTTOM_BAR = ['/', '/orders', '/customers', '/menu'];
 const BOTTOM_BAR_SIZE = 4;
 
 const ICON = { size: 18, strokeWidth: 1.75, 'aria-hidden': true } as const;
+
+/** How many things wait on a page, by its address: shown as a red count beside it. */
+type NavCounts = Record<string, number>;
+
+/**
+ * Refunds owed, for the red count on Refunds. The same query as Home's and the Refunds page's, so
+ * recording a refund there updates the count at once; checked every minute, as a tablet can cancel
+ * a paid order at any time.
+ */
+function useNavCounts(me: Me): NavCounts {
+  const { tenantId } = useSession();
+  const owed = useQuery({
+    queryKey: ['refunds-owed', tenantId],
+    queryFn: fetchRefundsOwed,
+    enabled: me.capabilities.includes('refunds.record'),
+    refetchInterval: 60_000,
+  });
+  return { '/refunds': owed.data?.length ?? 0 };
+}
+
+/** The red count itself: 1 to 99, then 99+. Its words are said by the link, not by it. */
+function CountBadge({ count, className }: { count: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-alert-count px-1.5 font-mono text-xs leading-none font-medium text-alert-count-foreground tabular-nums',
+        className,
+      )}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+/** What a screen reader hears after the page's name, when something waits on it. */
+function CountWords({ item, count }: { item: NavItem; count: number }) {
+  if (!count || !item.countWords) return null;
+  return <span className="sr-only">, {item.countWords(count)}</span>;
+}
 
 /** The signed-in person, for any screen inside the shell. */
 export function useMe(): Me {
@@ -200,15 +250,16 @@ export function ShellFrame({ me, children }: { me: Me; children: ReactNode }) {
   const more = groups
     .map((group) => ({ ...group, items: group.items.filter((item) => !bar.includes(item)) }))
     .filter((group) => group.items.length > 0);
+  const counts = useNavCounts(me);
   return (
     // The sidebar remembers being folded (shadcn keeps it in a cookie).
     <SidebarProvider defaultOpen={!document.cookie.includes('sidebar_state=false')}>
-      <AppSidebar me={me} groups={groups} />
+      <AppSidebar me={me} groups={groups} counts={counts} />
       <SidebarInset className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <PhoneHeader me={me} />
         {children}
       </SidebarInset>
-      <BottomBar bar={bar} more={more} />
+      <BottomBar bar={bar} more={more} counts={counts} />
     </SidebarProvider>
   );
 }
@@ -217,7 +268,7 @@ export function ShellFrame({ me, children }: { me: Me; children: ReactNode }) {
  * Laptops and tablets: the business at the top, the pages in named groups, the account at the
  * foot. Folded to icons, the names give way to a hairline between groups.
  */
-function AppSidebar({ me, groups }: { me: Me; groups: NavGroup[] }) {
+function AppSidebar({ me, groups, counts }: { me: Me; groups: NavGroup[]; counts: NavCounts }) {
   return (
     // Dark in light mode too (user request, 1 Dec): `.sidebar-ink` in theme.css. The text colour is
     // set again here, as the wrapper shadcn puts around this sets it outside the dark tokens.
@@ -251,7 +302,7 @@ function AppSidebar({ me, groups }: { me: Me; groups: NavGroup[] }) {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {group.items.map((item) => (
-                    <SidebarNavItem key={item.to} item={item} />
+                    <SidebarNavItem key={item.to} item={item} count={counts[item.to] ?? 0} />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>
@@ -268,7 +319,8 @@ function AppSidebar({ me, groups }: { me: Me; groups: NavGroup[] }) {
   );
 }
 
-function SidebarNavItem({ item: { to, label, Icon } }: { item: NavItem }) {
+function SidebarNavItem({ item, count }: { item: NavItem; count: number }) {
+  const { to, label, Icon } = item;
   // Orders stays lit on an order's own page; Home only on itself.
   const active = useMatch({ path: to, end: to === '/' }) !== null;
   const reduce = useReducedMotion();
@@ -277,7 +329,7 @@ function SidebarNavItem({ item: { to, label, Icon } }: { item: NavItem }) {
       <SidebarMenuButton
         asChild
         isActive={active}
-        tooltip={label}
+        tooltip={count ? `${label} (${count})` : label}
         // Arc's own selected row: a quiet grey fill in ink, not orange, that glides to the page
         // just opened.
         className="relative isolate data-active:bg-transparent data-active:text-sidebar-accent-foreground"
@@ -293,6 +345,17 @@ function SidebarNavItem({ item: { to, label, Icon } }: { item: NavItem }) {
           )}
           <Icon {...ICON} />
           <span>{label}</span>
+          <CountWords item={item} count={count} />
+          {count > 0 && (
+            <>
+              <CountBadge count={count} className="ml-auto group-data-[collapsible=icon]:hidden" />
+              {/* Folded to icons, a red dot on the icon's corner stands in for the number. */}
+              <span
+                aria-hidden
+                className="absolute top-1 right-1 hidden size-2 rounded-full bg-alert-count group-data-[collapsible=icon]:block"
+              />
+            </>
+          )}
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -336,27 +399,38 @@ function PhoneHeader({ me }: { me: Me }) {
 }
 
 /** Phones: four places at the bottom, and More for the rest. */
-function BottomBar({ bar, more }: { bar: NavItem[]; more: NavGroup[] }) {
+function BottomBar({ bar, more, counts }: { bar: NavItem[]; more: NavGroup[]; counts: NavCounts }) {
   const [open, setOpen] = useState(false);
+  // Something waiting on a page inside More shows on More itself, so it isn't missed.
+  const moreCount = more
+    .flatMap((group) => group.items)
+    .reduce((sum, item) => sum + (counts[item.to] ?? 0), 0);
   const tab = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs';
   return (
     <nav
       aria-label="Pages"
       className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {bar.map(({ to, label, short, Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={to === '/'}
-          className={({ isActive }) =>
-            cn(tab, isActive ? 'font-medium text-foreground' : 'text-muted-foreground')
-          }
-        >
-          <Icon {...ICON} size={20} />
-          {short ?? label}
-        </NavLink>
-      ))}
+      {bar.map((item) => {
+        const { to, label, short, Icon } = item;
+        const count = counts[to] ?? 0;
+        return (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            className={({ isActive }) =>
+              cn(tab, isActive ? 'font-medium text-foreground' : 'text-muted-foreground')
+            }
+          >
+            <BarIcon count={count}>
+              <Icon {...ICON} size={20} />
+            </BarIcon>
+            {short ?? label}
+            <CountWords item={item} count={count} />
+          </NavLink>
+        );
+      })}
       {more.length > 0 && (
         <BottomSheet
           open={open}
@@ -365,8 +439,11 @@ function BottomBar({ bar, more }: { bar: NavItem[]; more: NavGroup[] }) {
           detents={[0.6]}
           trigger={
             <button type="button" className={cn(tab, 'text-muted-foreground')}>
-              <Ellipsis {...ICON} size={20} />
+              <BarIcon count={moreCount}>
+                <Ellipsis {...ICON} size={20} />
+              </BarIcon>
               More
+              {moreCount > 0 && <span className="sr-only">, {moreCount} need someone</span>}
             </button>
           }
         >
@@ -380,23 +457,29 @@ function BottomBar({ bar, more }: { bar: NavItem[]; more: NavGroup[] }) {
                   {group.label}
                 </h3>
                 <ul className="flex flex-col">
-                  {group.items.map(({ to, label, Icon }) => (
-                    <li key={to}>
-                      <NavLink
-                        to={to}
-                        onClick={() => setOpen(false)}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex min-h-12 items-center gap-3 rounded-lg px-3 text-base',
-                            isActive ? 'bg-surface-muted font-medium' : '',
-                          )
-                        }
-                      >
-                        <Icon {...ICON} size={20} />
-                        {label}
-                      </NavLink>
-                    </li>
-                  ))}
+                  {group.items.map((item) => {
+                    const { to, label, Icon } = item;
+                    const count = counts[to] ?? 0;
+                    return (
+                      <li key={to}>
+                        <NavLink
+                          to={to}
+                          onClick={() => setOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex min-h-12 items-center gap-3 rounded-lg px-3 text-base',
+                              isActive ? 'bg-surface-muted font-medium' : '',
+                            )
+                          }
+                        >
+                          <Icon {...ICON} size={20} />
+                          {label}
+                          <CountWords item={item} count={count} />
+                          {count > 0 && <CountBadge count={count} className="ml-auto" />}
+                        </NavLink>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
@@ -404,5 +487,15 @@ function BottomBar({ bar, more }: { bar: NavItem[]; more: NavGroup[] }) {
         </BottomSheet>
       )}
     </nav>
+  );
+}
+
+/** A bottom-bar icon, with the red count on its top-right corner when something waits. */
+function BarIcon({ count, children }: { count: number; children: ReactNode }) {
+  return (
+    <span className="relative">
+      {children}
+      {count > 0 && <CountBadge count={count} className="absolute -top-2 -right-3" />}
+    </span>
   );
 }
