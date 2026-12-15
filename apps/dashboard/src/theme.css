@@ -45,6 +45,9 @@
    */
   --alert-count: #d92d20;
   --alert-count-foreground: #ffffff;
+  /* Its amber twin, for what's probably only the connection: dark figures on it (9:1). */
+  --alert-count-warning: #f5a524;
+  --alert-count-warning-foreground: #1a1200;
   /*
    * Not Arc tokens: the status circles in a feed (orders on Home, a customer, an order's story).
    * On white a 12% tint barely shows, so light mode tints them 18%. Their amber is brighter than

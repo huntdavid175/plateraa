@@ -70,6 +70,8 @@
   --color-info: var(--info);
   --color-alert-count: var(--alert-count);
   --color-alert-count-foreground: var(--alert-count-foreground);
+  --color-alert-count-warning: var(--alert-count-warning);
+  --color-alert-count-warning-foreground: var(--alert-count-warning-foreground);
   --color-brand-mark: #fc5102;
 
   /* The names from before the rework. */
