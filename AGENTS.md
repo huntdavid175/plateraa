@@ -34,6 +34,11 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
 - **Done (13 Sep, tablet):** Dine-in / Pickup / Delivery, dark mode, Remove on each order line, the item sheet for any item with extras, and screens clear of the status bar. All tried on the tablet and working.
 - **Done (10–11 Dec, tablet; plan.md R4):** a card to accept or decline each new order from a delivery app (Bolt Food, Chowdeck, Menufinder, Ryno) or the online store, with a prep time; each delivery app's own logo wherever an order shows; the kitchen bar only on the Counter tab and only while the kitchen has orders; the connection and a late-orders count in the nav bar. Pretend orders come from `simulate:platform-order` (see `apps/api/AGENTS.md`). Tried on the tablet on 11 Dec.
 - **Done (12 Dec, dashboard; plan.md R4):** the Delivery apps page: a row per app with where it stands and its week, and each app's page with the connection (asked for by the owner, marked connected by Brixx with `admin:connect-app`), its cut and its prices line by line (migration 0022). See `apps/dashboard/AGENTS.md` and `apps/api/AGENTS.md`.
+- **Done (15 Dec, dashboard; user requests):**
+  - **Removing a tablet:** a signed-out tablet can be removed from the Staff page's list (`DELETE /api/devices/:id`, refused while it's still signed in). The record stays (migration 0023, `devices.removed_at`), so its orders, drawer closes and audit trail keep its name and its letter isn't reused; removed tablets are left out of the admin console too.
+  - **The Staff page reworked** as three panels of rows instead of cards: the team as one list (role, sales totals, Edit), who sees sales totals as three switches side by side, and the tablets as rows with a status dot, their warnings on one line and Sign out, signed-out ones below with Remove.
+  - **Counts in the menu:** Refunds shows the refunds owed, and Staff the tablets with a warning. Red when someone's needed, amber when it's probably only the connection; on a phone they show on More.
+  - See `apps/dashboard/AGENTS.md` and `apps/api/AGENTS.md`.
 - **The online store (13 Sep, plan.md §4.0),** moved up to before the pilot:
   - the data and public API (`apps/api/src/storefront`), online orders on the tablet (numbered W1, W2, …, counted on the nav bar’s Orders button), and the dashboard's Online store page (its own sidebar entry since 14 Sep; it was in Settings);
   - the storefront pages to the user's Figma Make design (`apps/storefront`), live on Vercel at `https://brixxstorefront.vercel.app`, with `STOREFRONT_URL` on Render pointing there;
@@ -50,7 +55,7 @@ A solo founder (GitHub `huntdavid175`) builds it with an AI agent. Work started 
     - Orders;
     - refunds, payouts and discounts;
     - Menu and the item editor, with a photo per item ("Mark sold out" on each card; Bolt Food and Chowdeck prices hidden since 13 Sep, kept on the server);
-    - Staff and tablets;
+    - Staff and tablets (reworked as rows on 15 Dec; signed-out tablets can be removed);
     - Online store (its own page since 14 Sep);
     - Settings, including a live Moolre check, delivery zones and the Setup guide (moved out of the sidebar on 14 Sep);
     - Expenses and Stock;
