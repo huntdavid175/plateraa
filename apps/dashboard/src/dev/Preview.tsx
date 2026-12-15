@@ -153,6 +153,24 @@ const TABLETS = [
     lastSyncedAt: at(12, 40),
     alerts: [{ kind: 'WAITING', count: 4, since: at(12, 50) }],
   },
+  {
+    id: 'tablet-3',
+    name: 'Frontdesk',
+    code: 'C',
+    signedOut: false,
+    lastSeenAt: '2026-12-11T17:15:00Z',
+    lastSyncedAt: '2026-12-11T17:15:00Z',
+    alerts: [{ kind: 'OUT_OF_TOUCH', count: 0, since: '2026-12-11T17:15:00Z' }],
+  },
+  {
+    id: 'tablet-4',
+    name: 'Old Samsung',
+    code: 'D',
+    signedOut: true,
+    lastSeenAt: '2026-11-20T09:00:00Z',
+    lastSyncedAt: '2026-11-20T09:00:00Z',
+    alerts: [],
+  },
 ] as unknown as Tablet[];
 
 const TEAM = {

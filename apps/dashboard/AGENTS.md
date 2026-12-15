@@ -95,10 +95,10 @@ The web dashboard for owners and managers (plan.md §3.1). It uses:
     - PINs are never shown back;
     - Moolre uses the Settings check.
     - Settings → Setup guide (owners) reopens it at the menu step; closing or finishing it goes back to Settings (the link passes `state: { back }`).
-  - Staff (`StaffPage`):
-    - the team, with Add and Edit dialogs (PINs typed twice and checked with `pinProblem`, never shown);
-    - the owner's "Who sees sales totals" switches;
-    - the Tablets card, with sign out, and Remove on a signed-out tablet (15 Dec, user request) to take one that's no longer used off the list.
+  - Staff (`StaffPage`), reworked 15 Dec (user request: the cards were bulky) as three panels of rows, never a card each:
+    - **Team**: one ledger, a row per person (small avatar, name, PIN locked / No PIN yet / Switched off badges), with Role and Sales totals columns from `md` up ("Sees them" or "Hidden", "Set for them" when Edit overrides the role) and Edit; on a phone, role and totals fold under the name. Switched-off people sit last, faded. Add and Edit are dialogs (PINs typed twice and checked with `pinProblem`, never shown);
+    - **Who sees sales totals** (owner only): Managers, Staff and Riders as three switches side by side (stacked on a phone); the Team rows follow them at once (`saveInPlace`);
+    - **Tablets**: a row each with a status dot (green online, amber quiet or a connection warning, red when someone's needed, grey signed out), "Orders A1, A2…", when it was last online and fully synced, its warnings as a line with an icon rather than a boxed alert, and Sign out (Arc's `ConfirmMorph`). The note on what signing out does is said once under the list. Signed-out tablets sit below under their own heading, with Remove (15 Dec, user request) to take one that's no longer used off the list. A row folds away on Arc's smooth spring when it leaves a list (a fade for reduced motion).
   - Reports (`ReportsPage`, needs `reports.revenue.view`): the last 7 days, this month, last month, or "Pick days" (up to 92), kept in the address (`?range=pick&from=&to=`). Picked days are one calendar, Arc's date range picker (`PickedDays` in `components/app/day-range.tsx`, also on Cash and Expenses; 28 Nov, user request: the From and To fields wrapped onto their own lines): it sits beside the four buttons, opens two months (one on a phone) with Today, Yesterday and Last 14, 30 and 90 days, and changes the days on Apply. `date-range-picker` was copied from the registry as is: the shadcn CLI stopped to ask about overwriting `lib/motion-tokens.ts`, which differs only by a comment. It shows:
     - totals and a profit-and-loss;
     - busy hours: the orders taken in each hour, added up over the days;
