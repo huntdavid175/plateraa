@@ -28,6 +28,8 @@ export interface MenuItem {
   price: Pesewas;
   station: Station;
   soldOut: boolean;
+  /** The item's photo on the web, when the dashboard has one; the Stock tab shows it. */
+  photoUrl: string | null;
   /** Today's prep count still left, for items someone counted this morning. */
   left: number | null;
   /** The item's daily portion count record, if it has one (the dashboard sets these up). */
@@ -61,8 +63,9 @@ export async function loadMenu(db: Sql, businessDate: string): Promise<MenuCateg
     price: Pesewas;
     station: Station | null;
     sold_out_on: string | null;
+    photo_url: string | null;
   }>(
-    `SELECT id, category_id, name, price, station, sold_out_on FROM items
+    `SELECT id, category_id, name, price, station, sold_out_on, photo_url FROM items
       WHERE active = 1 ORDER BY position, name`,
   );
   const variants = await db.all<{ id: string; item_id: string; name: string; price: Pesewas }>(
@@ -110,6 +113,7 @@ export async function loadMenu(db: Sql, businessDate: string): Promise<MenuCateg
     price: item.price,
     station: item.station ?? 'KITCHEN',
     soldOut: item.sold_out_on === businessDate,
+    photoUrl: item.photo_url,
     left: leftToday(item.id),
     stockItemId: stockOf.get(item.id)?.id ?? null,
     variants: variants

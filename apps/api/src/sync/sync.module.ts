@@ -17,6 +17,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { CurrentDevice, DeviceGuard } from '../identity/guards';
 import { headerValue, type AppRequest, type DeviceContext } from '../identity/request-context';
+import { PhotosModule } from '../photos/photos';
 import { PaymentsModule } from '../payments/payments.module';
 import { SyncService } from './sync.service';
 import { TabletHealth, outboxReport } from './tablet-health';
@@ -114,7 +115,7 @@ export class SyncController {
 }
 
 @Module({
-  imports: [PaymentsModule],
+  imports: [PaymentsModule, PhotosModule],
   controllers: [SyncController],
   providers: [SyncService, TabletHealth],
 })

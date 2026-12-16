@@ -45,6 +45,7 @@ import { DATABASE, type DatabaseHandle } from '../database/database.module';
 import { Directories, type ResolvedStaff } from '../identity/directories.service';
 import type { DeviceContext } from '../identity/request-context';
 import { PaymentLinks } from '../payments/payment-links.service';
+import { PHOTO_STORE, type PhotoStore } from '../photos/photo-store';
 import { HANDLERS } from './handlers';
 import {
   CommandRejected,
@@ -121,6 +122,7 @@ export class SyncService {
     @Inject(DATABASE) private readonly database: DatabaseHandle,
     private readonly directories: Directories,
     private readonly paymentLinks: PaymentLinks,
+    @Inject(PHOTO_STORE) private readonly photos: PhotoStore,
   ) {}
 
   /**
@@ -353,7 +355,13 @@ export class SyncService {
               .from(staffMembers)
               .where(changedSince(staffMembers, cursor)),
             categories: await tx.select().from(categories).where(changedSince(categories, cursor)),
-            items: await tx.select(itemColumns).from(items).where(changedSince(items, cursor)),
+            // Each item with its photo's address, for the Stock tab's cards (16 Dec).
+            items: (
+              await tx.select(itemColumns).from(items).where(changedSince(items, cursor))
+            ).map((item) => ({
+              ...item,
+              photoUrl: item.photoKey ? this.photos.urlOf(item.photoKey) : null,
+            })),
             itemVariants: await tx
               .select(variantColumns)
               .from(itemVariants)

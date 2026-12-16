@@ -79,6 +79,20 @@ describe.skipIf(!hasDatabase())('photos (against Neon, pretend photo store)', ()
     expect(await menuPhoto()).toBe((body as { url: string }).url);
   });
 
+  it("gives the tablet each item's photo address in its pull", async () => {
+    const { body: uploaded } = await upload(itemPhoto(), WEBP).expect(200);
+    const { body } = await request(server())
+      .get('/api/sync/pull')
+      .set('x-device-token', vendor.deviceToken)
+      .expect(200);
+    const pulled = (body as { changes: { items: { id: string; photoUrl: string | null }[] } })
+      .changes.items;
+    expect(pulled.find((item) => item.id === menu.jollof)?.photoUrl).toBe(
+      (uploaded as { url: string }).url,
+    );
+    expect(pulled.find((item) => item.id !== menu.jollof)?.photoUrl).toBeNull();
+  });
+
   it('removes the old photo when a new one replaces it, and when it is taken off', async () => {
     const first = (await upload(itemPhoto(), WEBP).expect(200)).body as { url: string };
     const second = (await upload(itemPhoto(), JPEG, 'image/jpeg').expect(200)).body as {

@@ -46,6 +46,7 @@ export const SYNCED_TABLES = [
       'soldOutOn',
       'position',
       'active',
+      'photoUrl',
     ],
   },
   {
@@ -373,6 +374,12 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
     // The prep time chosen when an order from outside is accepted (10 Dec). No order has one
     // yet, so there's nothing to pull again.
     `ALTER TABLE orders ADD COLUMN prep_minutes INTEGER`,
+  ],
+  [
+    // Each item's photo address, for the Stock tab's cards (16 Dec). Forgetting the cursor
+    // brings it in for items already on the tablet.
+    `ALTER TABLE items ADD COLUMN photo_url TEXT`,
+    `DELETE FROM meta WHERE key = 'cursor'`,
   ],
 ];
 

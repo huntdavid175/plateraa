@@ -148,6 +148,96 @@ export function CashIcon({ color }: IconProps) {
   );
 }
 
+/**
+ * Status marks for the Stock tab (16 Dec): a filled circle with a tick (on sale) or a bar (sold
+ * out), drawn in `color` with the mark cut out in `on`. `size` is the circle's width.
+ */
+export function CheckCircleIcon({
+  color,
+  on,
+  size = 20,
+}: IconProps & { on: string; size?: number }) {
+  return (
+    <View
+      style={[
+        marks.circle,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: color },
+      ]}
+    >
+      <Tick color={on} size={size * 0.5} />
+    </View>
+  );
+}
+
+export function MinusCircleIcon({
+  color,
+  on,
+  size = 20,
+}: IconProps & { on: string; size?: number }) {
+  return (
+    <View
+      style={[
+        marks.circle,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: color },
+      ]}
+    >
+      <View style={[marks.bar, { width: size * 0.5, backgroundColor: on }]} />
+    </View>
+  );
+}
+
+/** A tick, `size` wide, for checkboxes and the circle above. */
+export function Tick({ color, size = 12 }: IconProps & { size?: number }) {
+  return (
+    <View
+      style={[
+        marks.tick,
+        {
+          width: size,
+          height: size * 0.55,
+          borderColor: color,
+          borderLeftWidth: Math.max(2, size / 6),
+          borderBottomWidth: Math.max(2, size / 6),
+        },
+      ]}
+    />
+  );
+}
+
+/** Search: a lens with its handle, 22 × 22. */
+export function SearchIcon({ color }: IconProps) {
+  return (
+    <View style={styles.box}>
+      <View style={[marks.lens, { borderColor: color }]} />
+      <View style={[marks.lensHandle, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+const marks = StyleSheet.create({
+  circle: { alignItems: 'center', justifyContent: 'center' },
+  bar: { height: 2.5, borderRadius: 1 },
+  tick: { transform: [{ translateY: -1 }, { rotate: '-45deg' }] },
+  lens: {
+    position: 'absolute',
+    top: 2,
+    left: 2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+  },
+  lensHandle: {
+    position: 'absolute',
+    right: 2,
+    bottom: 4,
+    width: 7,
+    height: 2.5,
+    borderRadius: 1,
+    transform: [{ rotate: '45deg' }],
+  },
+});
+
 const small = StyleSheet.create({
   box: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
   bottom: { justifyContent: 'flex-end' },

@@ -17,6 +17,7 @@ const item = (changes: Partial<MenuItem> = {}): MenuItem => ({
   price: pesewas(3000),
   station: 'KITCHEN',
   soldOut: false,
+  photoUrl: null,
   left: null,
   stockItemId: null,
   variants: [],
