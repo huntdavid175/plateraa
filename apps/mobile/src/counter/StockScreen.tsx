@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -47,6 +47,10 @@ export function StockScreen({ counter }: { counter: Counter }) {
   const [paneWidth, setPaneWidth] = useState(0);
   const scroller = useRef<ScrollView>(null);
   const sectionTops = useRef(new Map<string, number>());
+  // While the cards glide to a tapped category, the categories they pass mustn't light up.
+  const jumping = useRef(false);
+  const settled = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(settled.current), []);
   const colours = useMemo(() => categoryColours(menu ?? []), [menu]);
 
   const all = useMemo(() => (menu ?? []).flatMap((category) => category.items), [menu]);
@@ -103,19 +107,37 @@ export function StockScreen({ counter }: { counter: Counter }) {
     }
   };
 
+  /** Stops following the cards once they've been still for `ms`. */
+  const settleAfter = (ms: number) => {
+    clearTimeout(settled.current);
+    settled.current = setTimeout(() => {
+      jumping.current = false;
+    }, ms);
+  };
+
   const goTo = (key: string) => {
     setActive(key);
     const top = sectionTops.current.get(key);
-    if (top !== undefined) scroller.current?.scrollTo({ y: Math.max(0, top - 4), animated: true });
+    if (top === undefined) return;
+    jumping.current = true;
+    settleAfter(600); // in case the cards are already there and never move
+    scroller.current?.scrollTo({ y: Math.max(0, top - 4), animated: true });
   };
 
-  // The category in view lights up on the left as the cards scroll past.
+  // The category in view lights up on the left as the cards scroll past; at the very bottom,
+  // the last one, whose cards may be too few to reach the top.
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = event.nativeEvent.contentOffset.y + 24;
+    if (jumping.current) {
+      settleAfter(150);
+      return;
+    }
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 2;
+    const y = contentOffset.y + 24;
     let inView: string | null = null;
     for (const { category, items } of shown) {
       const top = sectionTops.current.get(keyOf(category));
-      if (items.length > 0 && top !== undefined && top <= y) inView = keyOf(category);
+      if (items.length > 0 && top !== undefined && (atEnd || top <= y)) inView = keyOf(category);
     }
     if (inView && inView !== active) setActive(inView);
   };
@@ -239,6 +261,10 @@ export function StockScreen({ counter }: { counter: Counter }) {
           contentContainerStyle={styles.paneContent}
           onLayout={(event) => setPaneWidth(event.nativeEvent.layout.width)}
           onScroll={onScroll}
+          onScrollBeginDrag={() => {
+            clearTimeout(settled.current);
+            jumping.current = false;
+          }}
           scrollEventThrottle={32}
         >
           {visible.length === 0 && (
