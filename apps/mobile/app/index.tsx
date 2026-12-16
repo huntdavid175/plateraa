@@ -1,5 +1,4 @@
 import { amountDue, sub, type Pesewas } from '@brixx/shared';
-import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import {
@@ -47,7 +46,7 @@ import { phoneWords } from '../src/counter/words';
 import { problemText } from '../src/tablet/api';
 import { newId } from '../src/tablet/ids';
 import { useLocalQuery, useTablet } from '../src/tablet/TabletProvider';
-import { takeSettingsReturn } from '../src/tablet/settings-return';
+import { useLookState } from '../src/ui/look-state';
 import { SyncBanner } from '../src/ui/SyncBanner';
 import { cedis, colors, font, radii, space, themedStyles } from '../src/ui/theme';
 
@@ -68,9 +67,10 @@ export default function CounterScreen() {
     `SELECT value FROM meta WHERE key = 'order_number'`,
   );
   const openShift = useLocalQuery<{ id: string }>(OPEN_SHIFT_SQL, [device?.deviceId ?? '']);
-  const [tab, setTab] = useState<CounterTab>('counter');
-  const [lines, setLines] = useState<TicketLine[]>([]);
-  const [editing, setEditing] = useState<QueueOrder | null>(null);
+  // Kept through a change of look, made in Settings over the counter.
+  const [tab, setTab] = useLookState<CounterTab>('counter.tab', 'counter');
+  const [lines, setLines] = useLookState<TicketLine[]>('counter.lines', []);
+  const [editing, setEditing] = useLookState<QueueOrder | null>('counter.editing', null);
   const [picking, setPicking] = useState<{ item: MenuItem; line?: TicketLine } | null>(null);
   const [charging, setCharging] = useState<Checkout | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,17 +80,6 @@ export default function CounterScreen() {
   const [stepping, setStepping] = useState(false);
   const [skippedOn, setSkippedOn] = useState(drawerSkippedOn);
   const [resetKey, setResetKey] = useState(0);
-
-  const router = useRouter();
-  // Back from a change of look made in Settings: open it again where it was. A moment later,
-  // so a Settings screen that was kept open has already said so.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const section = takeSettingsReturn();
-      if (section) router.push({ pathname: '/settings', params: { section } });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [router]);
 
   useEffect(() => {
     if (!notice) return;

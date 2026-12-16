@@ -1,11 +1,10 @@
 import type { Role } from '@brixx/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { connectionOf } from '../src/counter/NavBar';
 import { appVersion, devicePlatform } from '../src/tablet/device-info';
 import { usePersonColour } from '../src/tablet/person-colours';
-import { forgetSettingsReturn, returnToSettings } from '../src/tablet/settings-return';
 import { useEngineState, useLocalQuery, useTablet } from '../src/tablet/TabletProvider';
 import { saveAppearance } from '../src/ui/appearance';
 import { ChartIcon, CheckCircleIcon, CloseIcon, GearIcon } from '../src/ui/icons';
@@ -53,15 +52,11 @@ const isSection = (value: unknown): value is SettingsSection =>
 export default function Settings() {
   const router = useRouter();
   const params = useLocalSearchParams<{ section?: string }>();
-  const [section, setSection] = useState<SettingsSection>(
-    isSection(params.section) ? params.section : 'account',
-  );
+  // In the address, so it holds when a change of look draws the screen afresh.
+  const section: SettingsSection = isSection(params.section) ? params.section : 'account';
   const { engine, staff } = useTablet();
   const refused = useEngineState(engine)?.needsAttention ?? 0;
   const title = SECTIONS.find((option) => option.value === section)!.label;
-
-  // Settings is open again: the counter needn't bring it back (see settings-return.ts).
-  useEffect(() => forgetSettingsReturn(), []);
 
   return (
     <View style={styles.screen}>
@@ -96,7 +91,7 @@ export default function Settings() {
                 accessibilityLabel={
                   count ? `${option.label}, ${plural(count, 'change')} refused` : option.label
                 }
-                onPress={() => setSection(option.value)}
+                onPress={() => router.setParams({ section: option.value })}
                 style={({ pressed }) => [
                   styles.sideRow,
                   on && styles.sideRowOn,
@@ -246,10 +241,7 @@ function Sync({ onAttention }: { onAttention: () => void }) {
 function Appearance() {
   const scheme = getScheme();
   const choose = (next: Scheme) => {
-    if (next === scheme) return;
-    // A new look draws every screen afresh, which closes this one; bring it back here.
-    returnToSettings('appearance');
-    saveAppearance(next);
+    if (next !== scheme) saveAppearance(next);
   };
   return (
     <Section title="Appearance" columns={['Look', '']}>

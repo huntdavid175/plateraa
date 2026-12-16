@@ -6,6 +6,7 @@ import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Fragment, type ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OrderAlerts } from '../src/counter/OrderAlerts';
@@ -45,8 +46,7 @@ function Root() {
   return (
     <TabletProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {/* A new look draws every screen afresh; the tablet stays unlocked and keeps syncing. */}
-      <Screens key={scheme} />
+      <Screens />
       {/* Above every screen, the lock screen too, and kept through a change of look. */}
       <OrderAlerts />
     </TabletProvider>
@@ -87,6 +87,7 @@ function Screens() {
         ]}
       >
         <Stack
+          screenLayout={({ children }) => <InTheLook>{children}</InTheLook>}
           screenOptions={{
             headerShown: false,
             animation: 'none',
@@ -111,6 +112,17 @@ function Screens() {
       </View>
     </IdleLock>
   );
+}
+
+/**
+ * A new look draws each open screen afresh where it stands: its styles are read while drawing,
+ * and a screen kept as it was would keep the old colours. The navigation stays as it was, so
+ * Settings stays open on the same section; what else a screen should keep through it uses
+ * `useLookState`. The tablet stays unlocked and keeps syncing.
+ */
+function InTheLook({ children }: { children: ReactNode }) {
+  const scheme = useScheme();
+  return <Fragment key={scheme}>{children}</Fragment>;
 }
 
 const styles = themedStyles(() => ({
