@@ -130,6 +130,8 @@ export function StockScreen({ counter }: { counter: Counter }) {
 
   const countable =
     pickedItems.length === 1 && pickedItems[0]!.stockItemId ? pickedItems[0]! : null;
+  // Each button only when it would change something: Available needs a picked item that's sold
+  // out, Sold out today one that's available.
   const allPicked = visible.length > 0 && visible.every((item) => picked.has(item.id));
 
   return (
@@ -333,13 +335,13 @@ export function StockScreen({ counter }: { counter: Counter }) {
           <ActionButton
             label="Available"
             icon="on"
-            disabled={pickedItems.length === 0 || busy}
+            disabled={!pickedItems.some((item) => item.soldOut) || busy}
             onPress={() => void mark(false)}
           />
           <ActionButton
             label="Sold out today"
             icon="off"
-            disabled={pickedItems.length === 0 || busy}
+            disabled={!pickedItems.some((item) => !item.soldOut) || busy}
             onPress={() => void mark(true)}
           />
         </View>
