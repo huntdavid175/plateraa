@@ -1,4 +1,5 @@
 import { amountDue, sub, type Pesewas } from '@brixx/shared';
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import {
@@ -46,6 +47,7 @@ import { phoneWords } from '../src/counter/words';
 import { problemText } from '../src/tablet/api';
 import { newId } from '../src/tablet/ids';
 import { useLocalQuery, useTablet } from '../src/tablet/TabletProvider';
+import { takeSettingsReturn } from '../src/tablet/settings-return';
 import { SyncBanner } from '../src/ui/SyncBanner';
 import { cedis, colors, font, radii, space, themedStyles } from '../src/ui/theme';
 
@@ -78,6 +80,17 @@ export default function CounterScreen() {
   const [stepping, setStepping] = useState(false);
   const [skippedOn, setSkippedOn] = useState(drawerSkippedOn);
   const [resetKey, setResetKey] = useState(0);
+
+  const router = useRouter();
+  // Back from a change of look made in Settings: open it again where it was. A moment later,
+  // so a Settings screen that was kept open has already said so.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const section = takeSettingsReturn();
+      if (section) router.push({ pathname: '/settings', params: { section } });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [router]);
 
   useEffect(() => {
     if (!notice) return;

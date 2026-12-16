@@ -214,6 +214,43 @@ export function SearchIcon({ color }: IconProps) {
   );
 }
 
+/** Settings: a gear, drawn in `color` with its hole in `on` (the ground behind it). 22 × 22. */
+export function GearIcon({ color, on }: IconProps & { on: string }) {
+  return (
+    <View style={styles.box}>
+      {[0, 45, 90, 135].map((angle) => (
+        <View
+          key={angle}
+          style={[marks.tooth, { backgroundColor: color, transform: [{ rotate: `${angle}deg` }] }]}
+        />
+      ))}
+      <View style={[marks.wheel, { backgroundColor: color }]} />
+      <View style={[marks.axle, { backgroundColor: on }]} />
+    </View>
+  );
+}
+
+/** Close: a cross, 22 × 22. */
+export function CloseIcon({ color }: IconProps) {
+  return (
+    <View style={styles.box}>
+      <View style={[marks.cross, { backgroundColor: color, transform: [{ rotate: '45deg' }] }]} />
+      <View style={[marks.cross, { backgroundColor: color, transform: [{ rotate: '-45deg' }] }]} />
+    </View>
+  );
+}
+
+/** Sales: three rising bars, 18 × 18. */
+export function ChartIcon({ color }: IconProps) {
+  return (
+    <View style={marks.chart}>
+      {[7, 12, 17].map((height) => (
+        <View key={height} style={[marks.chartBar, { height, backgroundColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
 const marks = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center' },
   bar: { height: 2.5, borderRadius: 1 },
@@ -227,6 +264,12 @@ const marks = StyleSheet.create({
     borderRadius: 7,
     borderWidth: 2,
   },
+  tooth: { position: 'absolute', width: 5, height: 21, borderRadius: 1 },
+  wheel: { position: 'absolute', width: 16, height: 16, borderRadius: 8 },
+  axle: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
+  cross: { position: 'absolute', width: 22, height: 2.5, borderRadius: 1 },
+  chart: { width: 18, height: 18, flexDirection: 'row', alignItems: 'flex-end', gap: 2.5 },
+  chartBar: { width: 4, borderRadius: 1 },
   lensHandle: {
     position: 'absolute',
     right: 2,

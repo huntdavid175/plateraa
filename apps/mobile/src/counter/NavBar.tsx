@@ -1,11 +1,9 @@
 import { DELIVERY_PLATFORMS } from '@brixx/shared';
 import { useRouter } from 'expo-router';
-import { useState, type ReactElement } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ReactElement } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
 import type { SyncState } from '../offline/engine';
 import { useEngineState, useLocalQuery, useTablet } from '../tablet/TabletProvider';
-import { saveAppearance } from '../ui/appearance';
 import { usePersonColour } from '../tablet/person-colours';
 import { initialOf } from '../ui/people';
 import {
@@ -17,7 +15,7 @@ import {
   StockIcon,
   type IconProps,
 } from '../ui/icons';
-import { colors, font, getScheme, plural, radii, space, text, themedStyles } from '../ui/theme';
+import { colors, font, plural, radii, space, text, themedStyles } from '../ui/theme';
 
 /** The online store and every delivery app, for the count of orders waiting to be accepted. */
 const OUTSIDE_SOURCES = ['STOREFRONT', ...DELIVERY_PLATFORMS]
@@ -41,8 +39,8 @@ const TABS: readonly {
   { value: 'stock', label: 'Stock', Icon: StockIcon },
 ];
 
-/** Online, offline (grey-blue) or signed out, always as a word. */
-function connectionOf(state: SyncState | null) {
+/** Online, offline (grey-blue) or signed out, always as a word. Settings' Sync shows it too. */
+export function connectionOf(state: SyncState | null) {
   if (!state || state.connection === 'unknown') {
     return { word: 'Connecting', dot: colors.faint, ink: colors.muted };
   }
@@ -82,9 +80,6 @@ export function NavBar({
   const { engine, staff, lock } = useTablet();
   const state = useEngineState(engine);
   const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
-  // The menu rises from above this bar, which sits above the tablet's navigation bar.
-  const insets = useSafeAreaInsets();
   // Orders from outside (the online store and the delivery apps) waiting for someone to accept.
   const toAccept =
     useLocalQuery<{ count: number }>(
@@ -96,17 +91,11 @@ export function NavBar({
   // The colour they were picked by on the lock screen, carried through to the till.
   const personColour = usePersonColour();
   const colour = personColour(staff?.id ?? '');
-  const canAddStaff = staff?.capabilities.has('staff.manage') ?? false;
   const runsDrawer = staff?.capabilities.has('shift.operate') ?? false;
   const countsStock = staff?.capabilities.has('stock.count') ?? false;
   const tabs = TABS.filter((option) =>
     option.value === 'drawer' ? runsDrawer : option.value === 'stock' ? countsStock : true,
   );
-
-  const go = (path: '/today' | '/add-staff' | '/attention' | '/diagnostics') => {
-    setMenuOpen(false);
-    router.push(path);
-  };
 
   /** The name sits next to the tabs, so a mis-tap shouldn't throw someone off the till. */
   const askToLock = () =>
@@ -174,7 +163,7 @@ export function NavBar({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={refused ? `More, ${plural(refused, 'change')} refused` : 'More'}
-        onPress={() => setMenuOpen(true)}
+        onPress={() => router.push('/settings')}
         style={({ pressed }) => [styles.item, pressed && styles.pressed]}
       >
         <View style={styles.glyph}>
@@ -183,52 +172,6 @@ export function NavBar({
         </View>
         <Text style={styles.label}>More</Text>
       </Pressable>
-
-      <Modal
-        visible={menuOpen}
-        transparent
-        statusBarTranslucent
-        navigationBarTranslucent
-        animationType="fade"
-        onRequestClose={() => setMenuOpen(false)}
-        supportedOrientations={['landscape', 'portrait']}
-      >
-        <Pressable
-          style={[
-            styles.menuBackdrop,
-            {
-              paddingBottom: NAV_BAR_HEIGHT + insets.bottom + space.xs,
-              paddingRight: space.lg + insets.right,
-            },
-          ]}
-          onPress={() => setMenuOpen(false)}
-        >
-          <View style={styles.menu} onStartShouldSetResponder={() => true}>
-            {/* Anyone can ask; the server shows the figures only to people allowed to see sales. */}
-            <MenuItem label="Today's sales" onPress={() => go('/today')} />
-            {canAddStaff && <MenuItem label="Add staff" onPress={() => go('/add-staff')} />}
-            <MenuItem
-              label={refused ? `Needs attention (${refused})` : 'Needs attention'}
-              onPress={() => go('/attention')}
-            />
-            <MenuItem
-              label={getScheme() === 'dark' ? 'Light mode' : 'Dark mode'}
-              onPress={() => {
-                setMenuOpen(false);
-                saveAppearance(getScheme() === 'dark' ? 'light' : 'dark');
-              }}
-            />
-            <MenuItem label="Tablet check" onPress={() => go('/diagnostics')} />
-            <MenuItem
-              label="Lock the tablet"
-              onPress={() => {
-                setMenuOpen(false);
-                lock();
-              }}
-            />
-          </View>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
@@ -239,18 +182,6 @@ function Count({ value, tone }: { value: number; tone: 'brand' | 'red' }) {
     <View style={[styles.count, tone === 'red' && styles.countRed]}>
       <Text style={styles.countText}>{value > 9 ? '9+' : value}</Text>
     </View>
-  );
-}
-
-function MenuItem({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="menuitem"
-      onPress={onPress}
-      style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
-    >
-      <Text style={styles.menuLabel}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -305,16 +236,4 @@ const styles = themedStyles(() => ({
   },
   countRed: { backgroundColor: colors.redSolid },
   countText: { fontFamily: font.semibold, fontSize: 11, color: colors.onBrand },
-  menuBackdrop: { flex: 1, alignItems: 'flex-end', justifyContent: 'flex-end' },
-  menu: {
-    width: 260,
-    backgroundColor: colors.canvas,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingVertical: space.xs,
-    elevation: 4,
-  },
-  menuItem: { minHeight: 52, justifyContent: 'center', paddingHorizontal: space.md },
-  menuLabel: { fontFamily: font.medium, fontSize: text.body, color: colors.ink },
 }));

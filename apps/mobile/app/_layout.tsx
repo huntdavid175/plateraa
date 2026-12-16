@@ -104,6 +104,7 @@ function Screens() {
             <Stack.Screen name="attention" />
             <Stack.Screen name="add-staff" />
             <Stack.Screen name="today" />
+            <Stack.Screen name="settings" />
           </Stack.Protected>
           <Stack.Screen name="diagnostics" />
         </Stack>
