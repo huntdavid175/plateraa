@@ -73,6 +73,26 @@ export async function payOrder(
   }
 }
 
+/**
+ * A delivery taken at the counter: the customer's own area and address (17 Dec). Saved once;
+ * after that a change is a call to the store.
+ */
+export async function sendDeliveryDetails(
+  token: string,
+  details: { zoneId?: string; area?: string; address: string },
+): Promise<{ ok: true; order: TrackedOrder } | Failed> {
+  try {
+    const { data, error, response } = await api.POST('/api/public/orders/{token}/delivery', {
+      params: { path: { token } },
+      body: details,
+    });
+    if (!data) return { ok: false, message: messageOf(error, response.status) };
+    return { ok: true, order: data };
+  } catch {
+    return { ok: false, message: OFFLINE };
+  }
+}
+
 /** Back from the payment page: has the money arrived? */
 export async function checkOrder(
   token: string,

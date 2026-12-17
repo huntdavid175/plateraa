@@ -7,6 +7,7 @@ import type { TrackedOrder } from '../../../../lib/api';
 import { ghs } from '../../../../lib/money';
 import { phoneWords } from '../../../../lib/words';
 import { checkOrder, payOrder, refreshOrder } from '../../../actions';
+import { DeliveryDetails } from './delivery-details';
 
 /** How often an open order is looked at again. */
 const EVERY_MS = 15_000;
@@ -25,6 +26,15 @@ const paymentOut = (order: TrackedOrder) =>
   order.linkStatus === 'SENT' && order.amountPaid < order.amountDue;
 
 type Step = { key: string; label: string };
+
+/** What the rider collects at the door: the food in cash on delivery, and their fee. */
+function riderWords(order: TrackedOrder, owed: number): string {
+  const fee = order.deliveryFeePending ? null : order.deliveryFee;
+  if (owed > 0 && fee)
+    return `Pay the rider ${ghs(owed)} for the food and ${ghs(fee)} for delivery`;
+  if (owed > 0) return `Pay the rider ${ghs(owed)} for the food, plus the delivery fee`;
+  return fee ? `Pay the rider ${ghs(fee)} for delivery` : 'Pay the rider the delivery fee';
+}
 
 function stepsOf(order: TrackedOrder): Step[] {
   const steps: Step[] = [
@@ -120,17 +130,23 @@ export function OrderStatus({ token, initial }: { token: string; initial: Tracke
   const cancelled = order.status === 'CANCELLED' || order.status === 'REFUNDED';
   const lapsed = order.linkStatus === 'FAILED' || order.linkStatus === 'EXPIRED';
   const owed = order.amountDue - order.amountPaid;
+  // A delivery taken at the counter, whose customer gives their own details here first.
+  const fromCounter = order.deliveryDetails !== null;
+  const givingDetails = order.deliveryDetails === 'WAITING' && !cancelled;
 
   return (
     <div className="mx-auto max-w-[430px] px-4 py-6">
-      <div className="mb-6 flex items-center justify-between">
-        <Link
-          href={`/${order.storeSlug}`}
-          className="flex items-center gap-1 text-sm text-muted hover:text-ink"
-        >
-          <ArrowLeft />
-          Menu
-        </Link>
+      <div className={`mb-6 flex items-center ${fromCounter ? 'justify-end' : 'justify-between'}`}>
+        {/* An order taken at the counter: the store may not have its menu online. */}
+        {!fromCounter && (
+          <Link
+            href={`/${order.storeSlug}`}
+            className="flex items-center gap-1 text-sm text-muted hover:text-ink"
+          >
+            <ArrowLeft />
+            Menu
+          </Link>
+        )}
         <DarkToggle className="hover:bg-tile" />
       </div>
 
@@ -144,7 +160,16 @@ export function OrderStatus({ token, initial }: { token: string; initial: Tracke
         </p>
       </div>
 
-      {checking ? (
+      {givingDetails ? (
+        <DeliveryDetails
+          token={token}
+          order={order}
+          onSaved={(saved, payProblem) => {
+            setOrder(saved);
+            setProblem(payProblem);
+          }}
+        />
+      ) : checking ? (
         <div className="mb-6 border-y border-border py-6 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 animate-pulse items-center justify-center rounded-full bg-brand-tint">
             <span className="text-xl" aria-hidden="true">
@@ -237,6 +262,9 @@ export function OrderStatus({ token, initial }: { token: string; initial: Tracke
                       Pay <span className="font-mono">{ghs(owed)}</span> when you collect
                     </p>
                   )}
+                  {fromCounter && step.key === 'out' && (owed > 0 || order.riderKeepsFee) && (
+                    <p className="mt-0.5 text-xs text-amber">{riderWords(order, owed)}</p>
+                  )}
                 </div>
               </div>
             );
@@ -266,18 +294,46 @@ export function OrderStatus({ token, initial }: { token: string; initial: Tracke
             <span className="font-mono text-muted">{ghs(line.lineTotal)}</span>
           </div>
         ))}
-        {order.deliveryFee > 0 && (
-          <div className="flex justify-between text-sm">
-            <span className="text-muted">Delivery</span>
-            <span className="font-mono text-muted">{ghs(order.deliveryFee)}</span>
-          </div>
+        {order.riderKeepsFee ? (
+          <>
+            {/* The rider collects the delivery fee and keeps it: it's never part of the food. */}
+            <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
+              <span>Food</span>
+              <span className="font-mono">{ghs(order.amountDue)}</span>
+            </div>
+            {!givingDetails && (
+              <div className="flex justify-between gap-3 text-sm">
+                <span className="text-muted">Delivery, paid to the rider</span>
+                <span className="text-right font-mono text-muted">
+                  {order.deliveryFeePending ? 'The store will tell you' : ghs(order.deliveryFee)}
+                </span>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {order.deliveryFee > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted">Delivery</span>
+                <span className="font-mono text-muted">{ghs(order.deliveryFee)}</span>
+              </div>
+            )}
+            <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
+              <span>Total</span>
+              <span className="font-mono">{ghs(order.total)}</span>
+            </div>
+          </>
         )}
-        <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
-          <span>Total</span>
-          <span className="font-mono">{ghs(order.total)}</span>
-        </div>
-        {order.deliveryAddress && (
-          <p className="pt-1 text-xs text-muted">Delivering to {order.deliveryAddress}</p>
+        {order.deliveryAddress && !givingDetails && (
+          <p className="pt-1 text-xs text-muted">
+            Delivering to {order.deliveryArea ? `${order.deliveryArea}: ` : ''}
+            {order.deliveryAddress}
+          </p>
+        )}
+        {fromCounter && !givingDetails && !cancelled && (
+          <p className="text-xs text-muted">
+            Your details are with the store. To change them, call the store.
+          </p>
         )}
       </div>
 

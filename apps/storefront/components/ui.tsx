@@ -340,3 +340,38 @@ export function Message({
     </div>
   );
 }
+
+/**
+ * A box to type in: a hairline outline on the page's own colour, not a card. Its words are 16px,
+ * never less: an iPhone zooms the page into any field smaller than that when it's tapped, and
+ * often stays zoomed (user request, 19 Nov). The same goes for the note.
+ */
+export const field =
+  'w-full rounded-xl border border-border bg-page px-3.5 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-brand';
+
+/** The chosen one of a set, in the brand colour. */
+export function Tick({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+        on ? 'border-brand bg-brand text-on-brand' : 'border-border'
+      }`}
+    >
+      {on && (
+        <svg
+          width="11"
+          height="11"
+          fill="none"
+          viewBox="0 0 12 12"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M2.5 6.5l2.5 2.5 4.5-5" />
+        </svg>
+      )}
+    </span>
+  );
+}
