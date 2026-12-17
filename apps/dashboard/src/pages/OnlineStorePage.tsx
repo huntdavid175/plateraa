@@ -48,6 +48,7 @@ import { phoneWords } from '../lib/words';
 import { useMe } from '../shell/Shell';
 import { Page } from '../ui/Page';
 import { PhotoPicker } from '../ui/PhotoPicker';
+import { SourceMark } from '../ui/SourceMark';
 
 /** The vendors are in Ghana; the store's page keeps its hours in the same zone. */
 const TIME_ZONE = 'Africa/Accra';
@@ -785,33 +786,27 @@ const SHARE_HINTS: Record<(typeof SHARE_SOURCES)[number], string> = {
 /**
  * A link for each place the store is shared (28 Nov, user request): the same store, tagged with
  * where it was posted, so Reports can say which places bring visitors and sales. WhatsApp and
- * Instagram often open a plain link without saying where it came from.
+ * Instagram often open a plain link without saying where it came from. Each place shows its own
+ * app icon (17 Dec, user request), in rows split by hairlines that run to the tile's edges.
  */
 function ShareTile({ url }: { url: string }) {
   return (
     <Tile title="Share your store" className="col-span-2 lg:col-span-4">
-      <p className="text-sm text-text-secondary">
-        Post the link made for each place. Reports then shows which places bring you customers and
-        sales. The QR code has its own.
+      <p className="max-w-prose text-sm text-text-secondary">
+        Each place gets its own link to your store, so Reports can show where your customers and
+        sales come from. Copy the one for the place you’re posting. Your QR code has its own too.
       </p>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {SHARE_SOURCES.map((source) => {
-          const link = taggedStoreLink(url, source);
-          return (
-            <li
-              key={source}
-              className="flex items-center gap-3 rounded-(--radius-panel) bg-muted/60 py-2 pr-2 pl-3"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-medium">{STORE_SOURCE_NAMES[source]}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {SHARE_HINTS[source]}
-                </span>
-              </span>
-              <CopyButton value={link} label="Copy" />
-            </li>
-          );
-        })}
+      <ul className="-mx-4 -mb-4 grid gap-px overflow-hidden rounded-b-[calc(var(--radius-surface)-1px)] border-t bg-border sm:-mx-5 sm:-mb-5 sm:grid-cols-2 lg:grid-cols-3">
+        {SHARE_SOURCES.map((source) => (
+          <li key={source} className="flex items-center gap-3 bg-card px-4 py-3 sm:px-5">
+            <SourceMark source={source} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-medium">{STORE_SOURCE_NAMES[source]}</span>
+              <span className="truncate text-xs text-muted-foreground">{SHARE_HINTS[source]}</span>
+            </span>
+            <CopyButton value={taggedStoreLink(url, source)} label="Copy" />
+          </li>
+        ))}
       </ul>
     </Tile>
   );
