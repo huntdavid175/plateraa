@@ -11,8 +11,10 @@ import { PAY_BEFORE_PREP_SQL, payBeforePrepOf, today } from './hooks';
 const OPEN_OR_TODAY = `o.business_date = ? OR o.status NOT IN ('COMPLETED', 'CANCELLED', 'REFUNDED')`;
 
 const ORDERS_SQL = `SELECT o.id, o.display_number, o.source, o.type, o.device_id, o.status, o.on_hold,
-       o.total, o.delivery_fee, o.delivery_fee_collected_by, o.amount_paid, o.pay_on_collection
-  FROM orders o WHERE ${OPEN_OR_TODAY}`;
+       o.total, o.delivery_fee, o.delivery_fee_collected_by, o.amount_paid, o.pay_on_collection,
+       o.delivery_details_status, o.delivery_link_sent_at, o.delivery_link_failure,
+       o.delivery_fee_pending, o.delivery_area, c.phone AS customer_phone
+  FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE ${OPEN_OR_TODAY}`;
 
 const LINKS_SQL = `SELECT l.id, l.order_id, l.device_id, l.status, l.phone, l.failure
   FROM payment_links l JOIN orders o ON o.id = l.order_id WHERE ${OPEN_OR_TODAY}`;

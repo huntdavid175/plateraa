@@ -92,6 +92,64 @@ export const CANCEL_REASONS = [
 export const LINK_NOTE =
   "The link is texted to the customer as soon as the tablet is online. The order waits under “Awaiting payment”, and goes to the kitchen once it's paid.";
 
+/** Under a delivery's fields at the counter (17 Dec, user decision). */
+export const DELIVERY_NOTE =
+  'The customer gets a text to pick their area and confirm the address. The rider collects the delivery fee.';
+
+/** The payment sheet's two ways for a delivery. */
+export const DELIVERY_LINK_NOTE =
+  'The customer gets a text to add their area and address, then pays for the food by MoMo. It goes to the kitchen once it’s paid.';
+export const CASH_ON_DELIVERY_NOTE =
+  'The customer gets a text to add their area and address. It goes to the kitchen once they confirm. The rider collects the food money and the delivery fee in cash.';
+
+/**
+ * Where a customer-given delivery stands (17 Dec), for the order's detail: the text with their
+ * page, their details, and the fee still to set for an area they named. Null on other orders.
+ */
+export function deliveryWords(
+  order: {
+    delivery_details_status?: 'WAITING' | 'CONFIRMED' | null;
+    delivery_link_sent_at: string | null;
+    delivery_link_failure: string | null;
+    delivery_fee_pending: number | null;
+    delivery_area: string | null;
+    pay_on_collection?: number | null;
+    customer_phone: string | null;
+  },
+  online: boolean,
+): { text: string; tone: 'info' | 'good' | 'amber' | 'red' } | null {
+  if (!order.delivery_details_status) return null;
+  const to = order.customer_phone ? phoneWords(order.customer_phone) : 'the customer';
+  if (order.delivery_details_status === 'CONFIRMED') {
+    if (order.delivery_fee_pending) {
+      return {
+        text: `The customer named their own area${order.delivery_area ? `, ${order.delivery_area}` : ''}. Set the delivery fee before the rider leaves.`,
+        tone: 'amber',
+      };
+    }
+    return { text: 'The customer confirmed their delivery details.', tone: 'good' };
+  }
+  if (order.delivery_link_failure) {
+    return {
+      text: `The delivery link didn't go. ${order.delivery_link_failure} Text it again, or confirm the details with them on the phone.`,
+      tone: 'red',
+    };
+  }
+  const then = order.pay_on_collection === 1 ? 'confirm' : 'pay';
+  if (order.delivery_link_sent_at) {
+    return {
+      text: `Delivery link texted to ${to}. Waiting for them to add their address and ${then}.`,
+      tone: 'info',
+    };
+  }
+  return {
+    text: online
+      ? `Texting the delivery link to ${to}…`
+      : `The delivery link goes to ${to} as soon as the tablet is online.`,
+    tone: 'info',
+  };
+}
+
 /** "+233241234567" as people write it: "024 123 4567". */
 export function phoneWords(phone: string): string {
   if (!/^\+233\d{9}$/.test(phone)) return phone;

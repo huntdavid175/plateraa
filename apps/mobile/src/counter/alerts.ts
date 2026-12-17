@@ -11,6 +11,13 @@ export interface WatchedOrder extends LaneOrder {
   type: OrderType;
   /** The tablet it was placed on; null for online orders. */
   device_id: string | null;
+  /** A delivery whose customer gives their own details (17 Dec), and how its text went. */
+  delivery_details_status?: 'WAITING' | 'CONFIRMED' | null;
+  delivery_link_sent_at?: string | null;
+  delivery_link_failure?: string | null;
+  delivery_fee_pending?: number | null;
+  delivery_area?: string | null;
+  customer_phone?: string | null;
 }
 
 export interface WatchedLink {
@@ -41,13 +48,27 @@ export interface OrderAlert {
 export interface Heard {
   orders: ReadonlySet<string>;
   links: ReadonlyMap<string, PaymentLinkStatus>;
+  /** Where each customer-given delivery from this tablet stood (`deliveryStage`). */
+  deliveries: ReadonlyMap<string, DeliveryStage>;
+}
+
+/** A customer-given delivery's text and details, as far as the counter needs telling. */
+type DeliveryStage = 'queued' | 'sent' | 'failed' | 'confirmed';
+
+function deliveryStage(order: WatchedOrder): DeliveryStage | null {
+  if (!order.delivery_details_status) return null;
+  if (order.delivery_details_status === 'CONFIRMED') return 'confirmed';
+  if (order.delivery_link_failure) return 'failed';
+  return order.delivery_link_sent_at ? 'sent' : 'queued';
 }
 
 /**
  * Compares the tablet's orders and payment links with what was already heard, and says what's new:
  * - an order from outside (the online store, Bolt Food, Chowdeck), once staff can act on it
  *   (`canActOn`): one paid online only once it's paid, so an abandoned checkout never rings;
- * - each change to a payment link sent from this tablet (texted, paid, failed, expired).
+ * - each change to a payment link sent from this tablet (texted, paid, failed, expired);
+ * - a delivery from this tablet whose customer gives their own details: the text with their page
+ *   going or failing, and their details coming in (with the chime: it may now go to the kitchen).
  *
  * The first look only takes note, so opening the app doesn't announce the day so far.
  */
@@ -60,9 +81,18 @@ export function listen(
   const actionable = orders.filter((order) => canActOn(order, context.payBeforePrep));
   const byId = new Map(orders.map((order) => [order.id, order]));
   const linkStatuses = new Map(links.map((link) => [link.id, link.status]));
+  const stages = new Map<string, DeliveryStage>();
+  for (const order of orders) {
+    const stage = deliveryStage(order);
+    if (stage && order.device_id === context.deviceId) stages.set(order.id, stage);
+  }
   if (!heard) {
     return {
-      heard: { orders: new Set(actionable.map((order) => order.id)), links: linkStatuses },
+      heard: {
+        orders: new Set(actionable.map((order) => order.id)),
+        links: linkStatuses,
+        deliveries: stages,
+      },
       alerts: [],
     };
   }
@@ -85,7 +115,54 @@ export function listen(
     const alert = linkChanged(link, order.display_number);
     if (alert) alerts.push(alert);
   }
-  return { heard: { orders: heardOrders, links: linkStatuses }, alerts };
+  for (const [orderId, stage] of stages) {
+    const was = heard.deliveries.get(orderId);
+    if (was === stage) continue;
+    // One placed since the last look starts out queued; only what happens after that is said.
+    const alert = deliveryChanged(byId.get(orderId)!, stage);
+    if (alert && (was || stage !== 'queued')) alerts.push(alert);
+  }
+  return { heard: { orders: heardOrders, links: linkStatuses, deliveries: stages }, alerts };
+}
+
+function deliveryChanged(order: WatchedOrder, stage: DeliveryStage): OrderAlert | null {
+  const id = `delivery:${order.id}:${stage}`;
+  const number = order.display_number;
+  switch (stage) {
+    case 'sent':
+      return {
+        id,
+        title: 'Delivery link sent',
+        detail: `${number}: texted to ${order.customer_phone ? phoneWords(order.customer_phone) : 'the customer'}. Waiting for their address.`,
+        tone: 'good',
+        chime: false,
+      };
+    case 'failed':
+      return {
+        id,
+        title: 'Delivery link didn’t go',
+        detail: `${number}: ${order.delivery_link_failure ?? ''} Text it again from Orders, or call them.`,
+        tone: 'problem',
+        chime: false,
+      };
+    case 'confirmed': {
+      const cash = order.pay_on_collection === 1;
+      const fee = order.delivery_fee_pending
+        ? ` Set the delivery fee for ${order.delivery_area ?? 'their area'}.`
+        : '';
+      return {
+        id,
+        title: `${number}: delivery details are in`,
+        detail: cash
+          ? `Cash on delivery. It’s with the kitchen.${fee}`
+          : `Waiting for them to pay.${fee}`,
+        tone: cash ? 'order' : 'good',
+        chime: cash,
+      };
+    }
+    default:
+      return null;
+  }
 }
 
 function arrived(order: WatchedOrder): OrderAlert {

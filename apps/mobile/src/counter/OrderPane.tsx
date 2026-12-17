@@ -1,17 +1,17 @@
-import { parseCedis, pesewas, type OrderType, type Pesewas } from '@brixx/shared';
+import { type OrderType } from '@brixx/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalQuery } from '../tablet/TabletProvider';
 import { Button } from '../ui/Button';
-import { Chip, Segmented } from '../ui/controls';
-import { Field, Label, PhoneField } from '../ui/Field';
+import { Segmented } from '../ui/controls';
+import { Field, PhoneField } from '../ui/Field';
 import { cedis, colors, font, space, text, themedStyles } from '../ui/theme';
 import { ghanaPhone, type Checkout } from './checkout';
 import { useOffersDineIn } from './hooks';
 import type { QueueOrder } from './queue';
 import { priceTicket, type TicketLine } from './ticket';
 import { TicketLines } from './TicketLines';
-import { TYPE_LABELS } from './words';
+import { DELIVERY_NOTE, TYPE_LABELS } from './words';
 
 /**
  * The order being typed in at the counter: dine-in (where the owner offers it), pickup or
@@ -47,9 +47,6 @@ export function OrderPane({
   /** Changes after a sale, emptying the form. */
   resetKey: number;
 }) {
-  const zones = useLocalQuery<{ id: string; name: string; fee: Pesewas }>(
-    'SELECT id, name, fee FROM delivery_zones WHERE active = 1 ORDER BY position, name',
-  );
   const types: OrderType[] = useOffersDineIn()
     ? ['DINE_IN', 'PICKUP', 'DELIVERY']
     : ['PICKUP', 'DELIVERY'];
@@ -59,9 +56,6 @@ export function OrderPane({
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
-  const [zoneId, setZoneId] = useState<string | null>(null);
-  const [feeText, setFeeText] = useState('');
-  const [riderKeeps, setRiderKeeps] = useState(false);
   const body = useRef<ScrollView>(null);
   const lineCount = useRef(lines.length);
   const showNewest = useRef(false);
@@ -83,9 +77,6 @@ export function OrderPane({
     setPhone('');
     setName('');
     setAddress('');
-    setZoneId(null);
-    setFeeText('');
-    setRiderKeeps(false);
   }, [resetKey]);
 
   const knownPhone = ghanaPhone(phone) ?? '';
@@ -96,16 +87,13 @@ export function OrderPane({
   const knownName = knownPhone ? known?.[0]?.name : null;
 
   const delivery = type === 'DELIVERY';
-  const fee = delivery ? parseCedis(feeText.trim() || '0') : pesewas(0);
-  const priced = lines.length ? priceTicket(lines, delivery && fee ? fee : undefined) : null;
+  // A delivery's fee is set by the area the customer picks on their page, and the rider keeps it.
+  const priced = lines.length ? priceTicket(lines) : null;
   const checkout = (): Checkout => ({
     type,
     phone,
     name: type === 'DINE_IN' ? '' : name,
     address,
-    zoneId,
-    fee,
-    riderKeepsFee: riderKeeps,
   });
 
   return (
@@ -148,48 +136,12 @@ export function OrderPane({
             <Field label="Name" optional value={name} onChangeText={setName} />
             <Field
               label="Delivery address"
-              required
+              optional
               value={address}
               onChangeText={setAddress}
               placeholder="House no., street, landmark"
             />
-            {zones && zones.length > 0 && (
-              <View style={styles.zoneBlock}>
-                <Label text="Delivery zone" />
-                <View style={styles.zones}>
-                  {zones.map((zone) => (
-                    <Chip
-                      key={zone.id}
-                      label={`${zone.name} · ${cedis(zone.fee)}`}
-                      selected={zoneId === zone.id}
-                      onPress={() => {
-                        setZoneId(zone.id);
-                        setFeeText(cedis(zone.fee));
-                      }}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-            <Field
-              label="Delivery fee (GH₵)"
-              value={feeText}
-              onChangeText={setFeeText}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              mono
-            />
-            <View style={styles.zoneBlock}>
-              <Label text="Delivery fee goes to" />
-              <Segmented
-                options={[
-                  { value: 'us', label: 'Us' },
-                  { value: 'rider', label: 'Rider' },
-                ]}
-                value={riderKeeps ? 'rider' : 'us'}
-                onChange={(who) => setRiderKeeps(who === 'rider')}
-              />
-            </View>
+            <Text style={styles.hint}>{DELIVERY_NOTE}</Text>
           </View>
         )}
         <TicketLines
@@ -202,10 +154,10 @@ export function OrderPane({
 
       {/* The total is on the Charge button; a total row above it would only say it twice. */}
       <View style={styles.foot}>
-        {priced && priced.deliveryFee > 0 && (
+        {delivery && !editing && (
           <View style={styles.subRow}>
-            <Text style={styles.subLabel}>Delivery{riderKeeps ? ' (rider keeps)' : ''}</Text>
-            <Text style={styles.subValue}>{cedis(priced.deliveryFee)}</Text>
+            <Text style={styles.subLabel}>Delivery</Text>
+            <Text style={styles.subLabel}>Paid to the rider</Text>
           </View>
         )}
         {editing ? (
@@ -230,12 +182,15 @@ export function OrderPane({
               disabled={!lines.length}
               grow
             />
-            <Button
-              label="Hold"
-              kind="secondary"
-              onPress={() => onHold(checkout())}
-              disabled={!lines.length || busy}
-            />
+            {/* A delivery waits on the customer the moment it's saved: there's nothing to hold. */}
+            {!delivery && (
+              <Button
+                label="Hold"
+                kind="secondary"
+                onPress={() => onHold(checkout())}
+                disabled={!lines.length || busy}
+              />
+            )}
           </View>
         )}
       </View>
@@ -280,8 +235,7 @@ const styles = themedStyles(() => ({
   },
   fields: { gap: 12, paddingTop: space.sm, paddingBottom: space.sm },
   known: { fontFamily: font.medium, fontSize: 13, color: colors.goodInk },
-  zoneBlock: { gap: 6 },
-  zones: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  hint: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.muted },
   foot: {
     paddingHorizontal: space.lg,
     paddingTop: 12,

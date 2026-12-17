@@ -12,7 +12,7 @@ import { openDrawer, openShiftOf, type Counter } from './actions';
 import { amountOf, plainAmount } from './amounts';
 import { ghanaPhone } from './checkout';
 import { AmountDisplay, Keypad } from './Keypad';
-import { LINK_NOTE } from './words';
+import { CASH_ON_DELIVERY_NOTE, DELIVERY_LINK_NOTE, LINK_NOTE } from './words';
 
 export interface PaymentSummary {
   number: string;
@@ -20,7 +20,8 @@ export interface PaymentSummary {
   total: Pesewas;
 }
 
-type Mode = 'cash' | 'link' | 'drawer';
+/** `cod`: cash on delivery, for a delivery whose customer finishes it on their own page. */
+type Mode = 'cash' | 'link' | 'drawer' | 'cod';
 
 const NOTES = [2000, 5000, 10000, 20000].map(pesewas);
 
@@ -39,6 +40,8 @@ export function PaymentSheet({
   phone,
   onCash,
   onLink,
+  delivery = false,
+  onCashOnDelivery,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -50,6 +53,12 @@ export function PaymentSheet({
   phone: string;
   onCash: (tendered: Pesewas, shiftId: string) => Promise<void>;
   onLink: (phone: string) => Promise<void>;
+  /**
+   * A delivery (17 Dec): no cash at the counter. The customer is texted a page to give their
+   * area and address, then pays by link, or confirms and pays the rider in cash.
+   */
+  delivery?: boolean;
+  onCashOnDelivery?: (phone: string) => Promise<void>;
 }) {
   const { width, height } = useWindowDimensions();
   const [mode, setMode] = useState<Mode>('cash');
@@ -66,11 +75,15 @@ export function PaymentSheet({
     setFloatTyped('');
     setLinkPhone(phone);
     setProblem(null);
+    if (delivery) {
+      setMode('link');
+      return;
+    }
     void openShiftOf(counter.engine.db, counter.deviceId).then((open) => {
       setShiftId(open);
       setMode(open ? 'cash' : 'drawer');
     });
-  }, [visible, phone, counter]);
+  }, [visible, phone, counter, delivery]);
 
   // Who the number belongs to, so the person at the till can see the link is going to the
   // right customer before it goes out.
@@ -138,7 +151,16 @@ export function PaymentSheet({
 
         <View style={styles.pay}>
           <View style={styles.payHead}>
-            {mode === 'drawer' ? (
+            {delivery ? (
+              <Segmented
+                options={[
+                  { value: 'link', label: 'Payment link' },
+                  { value: 'cod', label: 'Cash on delivery' },
+                ]}
+                value={mode}
+                onChange={setMode}
+              />
+            ) : mode === 'drawer' ? (
               <Text style={styles.payTitle}>Open the cash drawer</Text>
             ) : allowLink ? (
               <Segmented
@@ -216,10 +238,14 @@ export function PaymentSheet({
               </>
             )}
 
-            {mode === 'link' && (
+            {(mode === 'link' || mode === 'cod') && (
               <>
                 <Text style={styles.body}>
-                  The customer gets a text with a link, and pays by MoMo.
+                  {!delivery
+                    ? 'The customer gets a text with a link, and pays by MoMo.'
+                    : mode === 'link'
+                      ? DELIVERY_LINK_NOTE
+                      : CASH_ON_DELIVERY_NOTE}
                 </Text>
                 <PhoneField
                   label="Customer phone"
@@ -228,7 +254,7 @@ export function PaymentSheet({
                   onChangeText={setLinkPhone}
                 />
                 {knownName && <Text style={styles.known}>Known customer: {knownName}</Text>}
-                <Text style={styles.note}>{LINK_NOTE}</Text>
+                {!delivery && <Text style={styles.note}>{LINK_NOTE}</Text>}
               </>
             )}
             {problem && <Text style={styles.problem}>{problem}</Text>}
@@ -252,8 +278,15 @@ export function PaymentSheet({
             )}
             {mode === 'link' && (
               <Button
-                label="Send payment link"
+                label={delivery ? 'Send delivery and payment link' : 'Send payment link'}
                 onPress={() => run(() => onLink(linkPhone))}
+                busy={busy}
+              />
+            )}
+            {mode === 'cod' && onCashOnDelivery && (
+              <Button
+                label="Send delivery link"
+                onPress={() => run(() => onCashOnDelivery(linkPhone))}
                 busy={busy}
               />
             )}

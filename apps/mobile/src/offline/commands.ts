@@ -2,6 +2,7 @@ import {
   PricingError,
   add,
   amountDue,
+  awaitsDeliveryDetails,
   canEditItems,
   canTransition,
   formatCedis,
@@ -69,6 +70,8 @@ function payable(order: OrderRow): PayableOrder {
     deliveryFee: order.delivery_fee,
     deliveryFeeCollectedBy: order.delivery_fee_collected_by,
     amountPaid: order.amount_paid,
+    payOnCollection: order.pay_on_collection === 1,
+    deliveryDetailsStatus: order.delivery_details_status,
   };
 }
 
@@ -280,6 +283,19 @@ async function recordPayment(
   );
 }
 
+/** A counter delivery whose customer gives their own details, still open. */
+function assertCustomerGiven(order: OrderRow) {
+  if (!order.delivery_details_status) {
+    throw new LocalRejection(
+      'NOT_CUSTOMER_DETAILS',
+      "This order's delivery details weren't asked of the customer",
+    );
+  }
+  if (!isActive(order.status)) {
+    throw new LocalRejection('ORDER_CLOSED', 'This order is already finished');
+  }
+}
+
 async function setHold(ctx: BaseContext, orderId: string, onHold: boolean) {
   const order = await loadOrder(ctx.writer.tx, orderId);
   if (!isActive(order.status)) {
@@ -310,6 +326,8 @@ const HANDLERS: LocalHandlers = {
     const customerId = p.customer
       ? await upsertCustomer(ctx, { ...p.customer, overwrite: false })
       : null;
+    // The customer gives their own details on a page the server texts them (17 Dec).
+    const fromCustomer = p.delivery?.detailsFromCustomer;
 
     await writer.put('orders', {
       id: p.orderId,
@@ -326,7 +344,13 @@ const HANDLERS: LocalHandlers = {
       delivery_address: p.delivery?.address ?? null,
       delivery_zone_id: p.delivery?.zoneId ?? null,
       delivery_fee: priced.deliveryFee,
-      delivery_fee_collected_by: p.delivery?.feeCollectedBy ?? null,
+      delivery_fee_collected_by: fromCustomer ? 'RIDER' : (p.delivery?.feeCollectedBy ?? null),
+      delivery_details_status: fromCustomer ? 'WAITING' : null,
+      delivery_area: null,
+      delivery_fee_pending: 0,
+      delivery_link_sent_at: null,
+      delivery_link_failure: null,
+      pay_on_collection: fromCustomer === 'CASH_ON_DELIVERY' ? 1 : 0,
       note: p.note ?? null,
       discount_bps: null,
       discount_amount_input: null,
@@ -389,6 +413,12 @@ const HANDLERS: LocalHandlers = {
         `A ${order.status.toLowerCase()} order can't be marked ${p.status.toLowerCase()}`,
       );
     }
+    if (p.status !== 'CONFIRMED' && awaitsDeliveryDetails(payable(order))) {
+      throw new LocalRejection(
+        'AWAITING_DELIVERY_DETAILS',
+        "The customer hasn't confirmed their delivery details yet. It goes to the kitchen once they do",
+      );
+    }
     if (
       p.status === 'PREPARING' &&
       isAwaitingPayment(payable(order), await requirePaymentBeforePrep(writer.tx))
@@ -422,6 +452,58 @@ const HANDLERS: LocalHandlers = {
       [...quantitiesByItem(lines)].map(([itemId, quantity]) => [itemId, -quantity]),
     );
     await adjustSellableStock(writer, order.business_date, returned);
+  },
+
+  /** Staff change a customer-given delivery after a call, set its fee, or confirm it for them. */
+  'order.set_delivery': async ({ writer, command }) => {
+    const p = command.payload;
+    const order = await loadOrder(writer.tx, p.orderId);
+    assertCustomerGiven(order);
+    if (
+      p.zoneId &&
+      !(await writer.tx.get('SELECT 1 AS found FROM delivery_zones WHERE id = ? AND active = 1', [
+        p.zoneId,
+      ]))
+    ) {
+      throw new LocalRejection('UNKNOWN_ZONE', 'That delivery zone no longer exists');
+    }
+    const confirming = p.confirm === true && order.delivery_details_status === 'WAITING';
+    const changes: Row = {
+      delivery_address: p.address,
+      delivery_zone_id: p.zoneId ?? null,
+      delivery_area: p.zoneId ? null : (p.area ?? order.delivery_area),
+      delivery_fee: p.fee,
+      delivery_fee_pending: 0,
+      delivery_fee_collected_by: 'RIDER',
+      delivery_details_status: p.confirm ? 'CONFIRMED' : order.delivery_details_status,
+      total: add(sub(order.subtotal, order.discount), p.fee),
+    };
+    // Money already taken sends it to the kitchen now, as the payment would have.
+    const starts =
+      confirming &&
+      paymentStartsPrep(
+        { ...payable(order), deliveryDetailsStatus: 'CONFIRMED' },
+        await requirePaymentBeforePrep(writer.tx),
+      );
+    await writer.update('orders', order.id, starts ? { ...changes, status: 'PREPARING' } : changes);
+  },
+
+  /** The server texts the customer their page again. */
+  'order.send_delivery_link': async ({ writer, command }) => {
+    const order = await loadOrder(writer.tx, command.payload.orderId);
+    assertCustomerGiven(order);
+    const owes =
+      order.pay_on_collection !== 1 && sub(amountDue(payable(order)), order.amount_paid) > 0;
+    if (order.delivery_details_status === 'CONFIRMED' && !owes) {
+      throw new LocalRejection(
+        'NOTHING_TO_SEND',
+        'The customer has confirmed their details and has nothing left to pay online',
+      );
+    }
+    await writer.update('orders', order.id, {
+      delivery_link_sent_at: null,
+      delivery_link_failure: null,
+    });
   },
 
   'payment.record_cash': async (ctx) => {

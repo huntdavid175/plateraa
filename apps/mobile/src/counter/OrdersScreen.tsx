@@ -14,9 +14,12 @@ import {
   markPaidOnPlatform,
   payCash,
   requestLink,
+  sendDeliveryLink,
+  setDelivery,
   setOnHold,
   type Counter,
 } from './actions';
+import { DeliverySheet } from './DeliverySheet';
 import { useNow } from './hooks';
 import { laneOf, urgency } from './lanes';
 import { PaymentSheet } from './PaymentSheet';
@@ -37,6 +40,7 @@ import {
   SOURCE_LABELS,
   STATUS_LABELS,
   TYPE_LABELS,
+  deliveryWords,
   kindLabel,
   linkWords,
   nextStepLabel,
@@ -314,6 +318,13 @@ function OrderDetail({
   const [problem, setProblem] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [otherReason, setOtherReason] = useState('');
+  /**
+   * The delivery details sheet, open in full or for the fee alone, with the order as it was when
+   * opened: the list refreshes at every sync, which mustn't wipe what's being typed.
+   */
+  const [changing, setChanging] = useState<{ mode: 'details' | 'fee'; order: QueueOrder } | null>(
+    null,
+  );
 
   const lane = laneOf(order, payBeforePrep);
   const open = lane !== 'done';
@@ -328,9 +339,20 @@ function OrderDetail({
   const reached = steps.indexOf(order.status === 'NEW' ? 'CONFIRMED' : order.status);
   // One open link at a time: a new one once the last has failed or expired.
   const linkOpen = order.link?.status === 'QUEUED' || order.link?.status === 'SENT';
-  const canSendLink = open && toPay > 0 && !platform && !!order.customer_phone && !linkOpen;
+  // A delivery whose customer gives their own details (17 Dec): they pay from their own page.
+  const customerGiven = !!order.delivery_details_status;
+  const waitingForDetails = order.delivery_details_status === 'WAITING';
+  const canSendLink =
+    open && toPay > 0 && !platform && !!order.customer_phone && !linkOpen && !customerGiven;
   const online = useEngineState(counter.engine)?.connection === 'online';
   const link = order.link ? linkWords(order.link, online) : null;
+  const delivery = deliveryWords(order, online);
+  const canTextAgain =
+    open &&
+    customerGiven &&
+    (waitingForDetails
+      ? !!(order.delivery_link_sent_at || order.delivery_link_failure)
+      : order.pay_on_collection !== 1 && toPay > 0 && !linkOpen);
 
   const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
@@ -373,7 +395,12 @@ function OrderDetail({
           </Text>
         ) : null}
         {order.delivery_address ? (
-          <Text style={styles.detailLine}>Deliver to {order.delivery_address}</Text>
+          <Text style={styles.detailLine}>
+            Deliver to {order.delivery_area ? `${order.delivery_area}: ` : ''}
+            {order.delivery_address}
+          </Text>
+        ) : waitingForDetails ? (
+          <Text style={styles.detailLine}>Address: waiting for the customer</Text>
         ) : null}
         {order.external_reference ? (
           <Text style={[styles.detailLine, styles.mono]}>Ref {order.external_reference}</Text>
@@ -428,6 +455,11 @@ function OrderDetail({
           </View>
         )}
 
+        {delivery && (
+          <Text style={[styles.linkLine, { color: LINK_COLOURS[delivery.tone] }]}>
+            {delivery.text}
+          </Text>
+        )}
         {link && (
           <Text style={[styles.linkLine, { color: LINK_COLOURS[link.tone] }]}>{link.text}</Text>
         )}
@@ -456,11 +488,25 @@ function OrderDetail({
               <Text style={styles.sumValue}>−{cedis(order.discount)}</Text>
             </View>
           )}
-          {order.delivery_fee > 0 && (
+          {customerGiven ? (
+            // The rider collects this fee and keeps it: it's never what the vendor is owed.
             <View style={styles.sumRow}>
-              <Text style={styles.sumLabel}>Delivery</Text>
-              <Text style={styles.sumValue}>{cedis(order.delivery_fee)}</Text>
+              <Text style={styles.sumLabel}>Delivery, the rider collects</Text>
+              <Text style={styles.sumValue}>
+                {waitingForDetails
+                  ? 'Customer picks the area'
+                  : order.delivery_fee_pending
+                    ? 'Not set yet'
+                    : cedis(order.delivery_fee)}
+              </Text>
             </View>
+          ) : (
+            order.delivery_fee > 0 && (
+              <View style={styles.sumRow}>
+                <Text style={styles.sumLabel}>Delivery</Text>
+                <Text style={styles.sumValue}>{cedis(order.delivery_fee)}</Text>
+              </View>
+            )
           )}
           <View style={[styles.sumRow, styles.totalRow]}>
             <Text style={styles.totalLabel}>Total</Text>
@@ -571,6 +617,34 @@ function OrderDetail({
                 busy={busy}
               />
             )}
+            {open && customerGiven && !!order.delivery_fee_pending && (
+              <Button
+                label="Set delivery fee"
+                onPress={() => setChanging({ mode: 'fee', order })}
+              />
+            )}
+            {open && customerGiven && (
+              <View style={styles.actionRow}>
+                <Button
+                  label="Delivery details"
+                  kind="secondary"
+                  size="md"
+                  onPress={() => setChanging({ mode: 'details', order })}
+                  disabled={busy}
+                  grow
+                />
+                {canTextAgain && (
+                  <Button
+                    label="Text the link again"
+                    kind="secondary"
+                    size="md"
+                    onPress={() => run(() => sendDeliveryLink(counter, order.id))}
+                    disabled={busy}
+                    grow
+                  />
+                )}
+              </View>
+            )}
             {step && (
               <Button label={step} onPress={() => run(() => advance(counter, order))} busy={busy} />
             )}
@@ -605,6 +679,16 @@ function OrderDetail({
           </>
         )}
       </View>
+
+      <DeliverySheet
+        order={changing?.order ?? null}
+        feeOnly={changing?.mode === 'fee'}
+        onClose={() => setChanging(null)}
+        onSave={async (change) => {
+          await setDelivery(counter, order.id, change);
+          setChanging(null);
+        }}
+      />
 
       {paying && (
         <PaymentSheet

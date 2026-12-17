@@ -37,6 +37,12 @@ export function describeCommand(command: { type: SyncCommandType; payload: unkno
       return 'Order taken off hold';
     case 'order.cancel':
       return `Order cancelled: ${payloadOf(type, payload).reason}`;
+    case 'order.set_delivery':
+      return payloadOf(type, payload).confirm
+        ? 'Delivery details confirmed for the customer'
+        : 'Change to delivery details';
+    case 'order.send_delivery_link':
+      return 'Delivery link texted again';
     case 'payment.record_cash':
       return `Cash payment of ${cedis(payloadOf(type, payload).amount)}`;
     case 'payment.record_platform':

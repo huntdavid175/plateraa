@@ -1,6 +1,8 @@
 import {
+  awaitsDeliveryDetails,
   isActive,
   isAwaitingPayment,
+  type DeliveryDetailsStatus,
   type DeliveryFeeCollector,
   type OrderStatus,
   type Pesewas,
@@ -20,12 +22,15 @@ export interface LaneOrder {
   amount_paid: Pesewas;
   /** An online order paid in cash when collected (1): cooked before it's paid. */
   pay_on_collection?: number | null;
+  /** A delivery whose customer gives their own details: WAITING until they do. */
+  delivery_details_status?: DeliveryDetailsStatus | null;
 }
 
 /**
  * Pay before prep (on by default): an unpaid order waits under "Awaiting payment" and never
  * reaches the kitchen. With it off, a new order goes straight to the kitchen lane. An online
- * order paid in cash when collected goes to the kitchen either way.
+ * order paid in cash when collected goes to the kitchen either way. A delivery still waiting for
+ * the customer's own details waits there too, whatever pay before prep says.
  */
 export function laneOf(order: LaneOrder, requirePaymentBeforePrep: boolean): Lane {
   if (!isActive(order.status)) return 'done';
@@ -38,6 +43,10 @@ export function laneOf(order: LaneOrder, requirePaymentBeforePrep: boolean): Lan
     amountPaid: order.amount_paid,
     payOnCollection: order.pay_on_collection === 1,
   };
+  // Waiting for the customer's delivery details: off the kitchen, however it's paid (17 Dec).
+  if (awaitsDeliveryDetails({ deliveryDetailsStatus: order.delivery_details_status })) {
+    return 'awaiting-payment';
+  }
   if (isAwaitingPayment(payable, requirePaymentBeforePrep)) return 'awaiting-payment';
   if (order.status === 'READY' || order.status === 'OUT_FOR_DELIVERY') return 'ready';
   return 'kitchen';

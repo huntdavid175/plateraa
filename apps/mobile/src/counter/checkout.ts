@@ -1,4 +1,4 @@
-import { normalizeGhanaPhone, pesewas, type OrderType, type Pesewas } from '@brixx/shared';
+import { normalizeGhanaPhone, pesewas, type OrderType } from '@brixx/shared';
 import type { OrderDraft } from './actions';
 import type { TicketLine } from './ticket';
 
@@ -8,11 +8,11 @@ export interface Checkout {
   type: OrderType;
   phone: string;
   name: string;
+  /**
+   * A delivery's address, if the caller gave it: only a first guess, which the customer confirms
+   * or changes on their own page, where they also pick the area that sets the rider's fee.
+   */
   address: string;
-  zoneId: string | null;
-  /** Null when what was typed isn't an amount. */
-  fee: Pesewas | null;
-  riderKeepsFee: boolean;
 }
 
 export const emptyCheckout = (type: OrderType): Checkout => ({
@@ -20,9 +20,6 @@ export const emptyCheckout = (type: OrderType): Checkout => ({
   phone: '',
   name: '',
   address: '',
-  zoneId: null,
-  fee: pesewas(0),
-  riderKeepsFee: false,
 });
 
 /** A Ghanaian number as customers are keyed (+233…): "24 123 4567" and "024 123 4567" both work. */
@@ -34,6 +31,10 @@ export function ghanaPhone(value: string): string | null {
 /**
  * The order to save, or an error saying what's missing. Every order is typed in at the counter,
  * a phone call's too. A payment link needs the customer's number, and so does a delivery.
+ *
+ * A delivery is always one the customer finishes themselves (17 Dec, user decision): they're
+ * texted a page to pick their area and confirm the address, then pay by link (`paidByLink`) or
+ * confirm cash on delivery. The rider collects the delivery fee and keeps it.
  */
 export function toDraft(checkout: Checkout, lines: TicketLine[], paidByLink: boolean): OrderDraft {
   if (!lines.length) throw new Error('Add something to the order first');
@@ -44,27 +45,26 @@ export function toDraft(checkout: Checkout, lines: TicketLine[], paidByLink: boo
   const delivery = checkout.type === 'DELIVERY';
   if (!phone && (paidByLink || delivery)) {
     throw new Error(
-      paidByLink
-        ? "Add the customer's number: the payment link goes there"
-        : "Add the customer's number for the rider",
+      delivery
+        ? "Add the customer's number: their delivery link goes there"
+        : "Add the customer's number: the payment link goes there",
     );
   }
   const name = checkout.name.trim();
   const customer = phone ? { phone, ...(name ? { name } : {}) } : undefined;
 
   if (delivery) {
-    if (!checkout.address.trim()) throw new Error('Add the delivery address');
-    if (checkout.fee === null) throw new Error("The delivery fee isn't an amount");
+    const address = checkout.address.trim();
     return {
       source: 'POS',
       type: 'DELIVERY',
       lines,
       customer,
       delivery: {
-        address: checkout.address.trim(),
-        ...(checkout.zoneId ? { zoneId: checkout.zoneId } : {}),
-        fee: checkout.fee,
-        feeCollectedBy: checkout.riderKeepsFee ? 'RIDER' : 'VENDOR',
+        ...(address ? { address } : {}),
+        fee: pesewas(0),
+        feeCollectedBy: 'RIDER',
+        detailsFromCustomer: paidByLink ? 'LINK' : 'CASH_ON_DELIVERY',
       },
     };
   }

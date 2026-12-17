@@ -109,6 +109,11 @@ export const SYNCED_TABLES = [
       'deliveryZoneId',
       'deliveryFee',
       'deliveryFeeCollectedBy',
+      'deliveryDetailsStatus',
+      'deliveryArea',
+      'deliveryFeePending',
+      'deliveryLinkSentAt',
+      'deliveryLinkFailure',
       'note',
       'prepMinutes',
       'discountBps',
@@ -380,6 +385,16 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
     // brings it in for items already on the tablet.
     `ALTER TABLE items ADD COLUMN photo_url TEXT`,
     `DELETE FROM meta WHERE key = 'cursor'`,
+  ],
+  [
+    // A delivery whose customer gives their own details on a Brixx page (17 Dec): waiting or
+    // confirmed, the area they named for "Other", whether staff still set the fee, and how the
+    // text with their page went. Only this app makes such orders, so there's nothing to pull again.
+    `ALTER TABLE orders ADD COLUMN delivery_details_status TEXT`,
+    `ALTER TABLE orders ADD COLUMN delivery_area TEXT`,
+    `ALTER TABLE orders ADD COLUMN delivery_fee_pending INTEGER`,
+    `ALTER TABLE orders ADD COLUMN delivery_link_sent_at TEXT`,
+    `ALTER TABLE orders ADD COLUMN delivery_link_failure TEXT`,
   ],
 ];
 

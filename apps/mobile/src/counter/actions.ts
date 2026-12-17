@@ -3,6 +3,7 @@ import {
   businessDateOf,
   nextStatus,
   sub,
+  type DeliveryDetailsPayment,
   type DeliveryFeeCollector,
   type OrderSource,
   type OrderStatus,
@@ -36,10 +37,12 @@ export interface OrderDraft {
   lines: TicketLine[];
   customer?: { phone: string; name?: string };
   delivery?: {
-    address: string;
+    address?: string;
     zoneId?: string;
     fee: Pesewas;
     feeCollectedBy?: DeliveryFeeCollector;
+    /** The customer picks their area and confirms the address on a page they're texted. */
+    detailsFromCustomer?: DeliveryDetailsPayment;
   };
   externalReference?: string;
   note?: string;
@@ -134,6 +137,40 @@ export async function requestLink(counter: Counter, orderId: string, phone: stri
     return !!link && link.status !== 'QUEUED';
   });
   return commandId;
+}
+
+/**
+ * Texts a customer-given delivery's page again (the text failed, or they lost it). The server
+ * sends it a few seconds after the upload, so check back soon to show that.
+ */
+export async function sendDeliveryLink(counter: Counter, orderId: string) {
+  await counter.engine.record('order.send_delivery_link', { orderId }, counter.staffId);
+  followDeliveryLink(counter, orderId);
+}
+
+/** Checks back every few seconds until the customer's page has been texted, or couldn't be. */
+export function followDeliveryLink(counter: Counter, orderId: string) {
+  counter.engine.followUp(async (db) => {
+    const order = await db.get<{ sent: string | null; failure: string | null }>(
+      'SELECT delivery_link_sent_at AS sent, delivery_link_failure AS failure FROM orders WHERE id = ?',
+      [orderId],
+    );
+    return !!order && (order.sent !== null || order.failure !== null);
+  });
+}
+
+/** What staff change on a customer-given delivery after a call. */
+export interface DeliveryChange {
+  address: string;
+  zoneId?: string;
+  area?: string;
+  fee: Pesewas;
+  /** Confirmed for a customer who can't use the page: the kitchen can then start. */
+  confirm?: true;
+}
+
+export function setDelivery(counter: Counter, orderId: string, change: DeliveryChange) {
+  return counter.engine.record('order.set_delivery', { orderId, ...change }, counter.staffId);
 }
 
 /** Marks an item sold out for the rest of today, or back on sale. */

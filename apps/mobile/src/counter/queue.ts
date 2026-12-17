@@ -41,6 +41,14 @@ export interface QueueOrder extends LaneOrder {
   customer_phone: string | null;
   customer_name: string | null;
   delivery_address: string | null;
+  delivery_zone_id: string | null;
+  /** A customer-given delivery (17 Dec): the area they named under "Other". */
+  delivery_area: string | null;
+  /** 1 while staff still set the fee for that area. */
+  delivery_fee_pending: number | null;
+  /** When the text with the customer's page went, or why it couldn't. */
+  delivery_link_sent_at: string | null;
+  delivery_link_failure: string | null;
   external_reference: string | null;
   note: string | null;
   /** The minutes chosen when it was accepted, for an order from outside; null otherwise. */
@@ -69,7 +77,8 @@ export async function loadQueue(db: Sql, businessDate: string): Promise<QueueOrd
   const orders = await db.all<Omit<QueueOrder, 'lines' | 'prepMinutes' | 'link'>>(
     `SELECT o.id, o.display_number, o.source, o.type, o.status, o.on_hold, o.total, o.subtotal,
             o.discount, o.delivery_fee, o.delivery_fee_collected_by, o.amount_paid,
-            o.pay_on_collection,
+            o.pay_on_collection, o.delivery_details_status, o.delivery_zone_id, o.delivery_area,
+            o.delivery_fee_pending, o.delivery_link_sent_at, o.delivery_link_failure,
             o.business_date, o.delivery_address, o.external_reference, o.note, o.prep_minutes,
             o.cancel_reason,
             o.created_at_device, c.phone AS customer_phone, c.name AS customer_name,

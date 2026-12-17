@@ -24,4 +24,15 @@ describe('which lane an order is in', () => {
     expect(laneOf(order({ pay_on_collection: 1 }), true)).toBe('kitchen');
     expect(laneOf(order({ pay_on_collection: 1, status: 'NEW' }), true)).toBe('kitchen');
   });
+
+  it("keeps a delivery out of the kitchen until the customer's details are in, however it's paid", () => {
+    const waiting = { delivery_details_status: 'WAITING' as const };
+    expect(laneOf(order({ ...waiting, pay_on_collection: 1 }), true)).toBe('awaiting-payment');
+    expect(laneOf(order({ ...waiting, amount_paid: pesewas(4500) }), false)).toBe(
+      'awaiting-payment',
+    );
+    expect(
+      laneOf(order({ delivery_details_status: 'CONFIRMED', pay_on_collection: 1 }), true),
+    ).toBe('kitchen');
+  });
 });

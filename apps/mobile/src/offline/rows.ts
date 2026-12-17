@@ -1,4 +1,5 @@
 import type {
+  DeliveryDetailsStatus,
   DeliveryFeeCollector,
   OrderSource,
   OrderStatus,
@@ -23,6 +24,9 @@ export interface OrderRow {
   customer_id: string | null;
   delivery_fee: Pesewas;
   delivery_fee_collected_by: DeliveryFeeCollector | null;
+  delivery_details_status: DeliveryDetailsStatus | null;
+  delivery_area: string | null;
+  pay_on_collection: number | null;
   discount_bps: number | null;
   discount_amount_input: Pesewas | null;
   subtotal: Pesewas;

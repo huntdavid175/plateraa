@@ -1,4 +1,4 @@
-import { amountDue, sub, type Pesewas } from '@brixx/shared';
+import { sub, type Pesewas } from '@brixx/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import {
@@ -6,6 +6,7 @@ import {
   advance,
   openDrawer,
   payCash,
+  followDeliveryLink,
   placeOrder,
   requestLink,
   setOnHold,
@@ -186,6 +187,9 @@ export default function CounterScreen() {
 
   const hold = (checkout: Checkout) =>
     run(async () => {
+      if (checkout.type === 'DELIVERY') {
+        throw new Error('A delivery goes to the customer as soon as it’s saved. Use Charge.');
+      }
       const placed = await placeOrder(counter, toDraft(checkout, lines, false));
       await setOnHold(counter, placed.orderId, true);
       clear();
@@ -203,8 +207,28 @@ export default function CounterScreen() {
     });
   };
 
+  /**
+   * A delivery (17 Dec): saved with no address or fee of its own. The server texts the customer
+   * a page to pick their area and confirm the address, then pay by link or confirm cash on delivery.
+   */
+  const sentDelivery = async (phone: string, paidByLink: boolean) => {
+    const draft = toDraft({ ...charging!, phone }, lines, paidByLink);
+    const placed = await placeOrder(counter, draft);
+    const to = draft.customer!.phone;
+    followDeliveryLink(counter, placed.orderId);
+    clear();
+    setDone({
+      number: placed.displayNumber,
+      change: null,
+      message: paidByLink
+        ? `Delivery link going to ${phoneWords(to)}: the customer adds their address and pays ${cedis(placed.due)}. It goes to the kitchen once it’s paid.`
+        : `Delivery link going to ${phoneWords(to)}: the customer adds their address. It goes to the kitchen once they confirm.`,
+    });
+  };
+
   /** Saves the order and its payment link together; the link is texted once the tablet is online. */
   const sentLink = async (phone: string) => {
+    if (charging?.type === 'DELIVERY') return sentDelivery(phone, true);
     const draft = toDraft({ ...charging!, phone }, lines, true);
     const placed = await placeOrder(counter, draft);
     const to = draft.customer!.phone;
@@ -255,9 +279,7 @@ export default function CounterScreen() {
       clear();
     });
 
-  const charged = charging
-    ? priceTicket(lines, charging.type === 'DELIVERY' && charging.fee ? charging.fee : undefined)
-    : null;
+  const charged = charging ? priceTicket(lines) : null;
 
   return (
     <View style={styles.screen}>
@@ -332,15 +354,13 @@ export default function CounterScreen() {
             })),
             total: charged.total,
           }}
-          due={amountDue({
-            total: charged.total,
-            deliveryFee: charged.deliveryFee,
-            deliveryFeeCollectedBy: charging.riderKeepsFee ? 'RIDER' : null,
-          })}
+          due={charged.total}
           allowLink
           phone={charging.phone}
           onCash={paidCash}
           onLink={sentLink}
+          delivery={charging.type === 'DELIVERY'}
+          onCashOnDelivery={(phone) => sentDelivery(phone, false)}
         />
       )}
 

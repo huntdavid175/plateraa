@@ -31,23 +31,20 @@ describe('checking an order before it is saved', () => {
     ).toEqual({ phone: '+233241234567', name: 'Kofi' });
   });
 
-  it('needs a number, an address and a fee that is an amount for delivery, and notes who keeps the fee', () => {
+  it('sends a delivery to the customer to finish, by link or cash on delivery', () => {
     expect(() => toDraft({ ...emptyCheckout('DELIVERY'), address: 'Osu' }, lines, false)).toThrow(
-      /for the rider/,
+      /delivery link goes there/,
     );
     const delivery = { ...emptyCheckout('DELIVERY'), phone: '0241234567' };
-    expect(() => toDraft(delivery, lines, false)).toThrow(/address/);
-    expect(() => toDraft({ ...delivery, address: 'Osu', fee: null }, lines, false)).toThrow(/fee/);
-    expect(
-      toDraft(
-        { ...delivery, address: 'Osu', fee: pesewas(1500), riderKeepsFee: true },
-        lines,
-        false,
-      ),
-    ).toMatchObject({
+    // No address is fine: the customer gives it on their page.
+    expect(toDraft(delivery, lines, true)).toMatchObject({
       source: 'POS',
       type: 'DELIVERY',
-      delivery: { address: 'Osu', fee: 1500, feeCollectedBy: 'RIDER' },
+      delivery: { fee: 0, feeCollectedBy: 'RIDER', detailsFromCustomer: 'LINK' },
+    });
+    expect(toDraft(delivery, lines, true).delivery).not.toHaveProperty('address');
+    expect(toDraft({ ...delivery, address: ' Osu, by the Shell ' }, lines, false)).toMatchObject({
+      delivery: { address: 'Osu, by the Shell', detailsFromCustomer: 'CASH_ON_DELIVERY' },
     });
   });
 

@@ -98,4 +98,55 @@ describe('commands on the tablet', () => {
     ]);
     expect(await db.get('SELECT customer_id FROM orders')).toEqual({ customer_id: customerId });
   });
+
+  it("waits for a customer's delivery details, then takes staff changes with the rider's fee", async () => {
+    const { db, engine } = await setUp();
+    const sale = {
+      ...walkIn([line(MENU.jollof, 2, 4500)]),
+      type: 'DELIVERY' as const,
+      customer: { phone: '024 123 4567' },
+      delivery: { fee: 0, detailsFromCustomer: 'CASH_ON_DELIVERY' as const },
+    };
+    await engine.record('order.create', sale, STAFF_ID);
+    expect(
+      await db.get(
+        'SELECT delivery_details_status, pay_on_collection, delivery_fee_collected_by, total FROM orders',
+      ),
+    ).toEqual({
+      delivery_details_status: 'WAITING',
+      pay_on_collection: 1,
+      delivery_fee_collected_by: 'RIDER',
+      total: 9000,
+    });
+    await expect(
+      engine.record('order.set_status', { orderId: sale.orderId, status: 'PREPARING' }, STAFF_ID),
+    ).rejects.toMatchObject({ code: 'AWAITING_DELIVERY_DETAILS' });
+
+    await engine.record(
+      'order.set_delivery',
+      {
+        orderId: sale.orderId,
+        address: 'Kasoa, by the lorry station',
+        area: 'Kasoa',
+        fee: 2500,
+        confirm: true,
+      },
+      STAFF_ID,
+    );
+    expect(
+      await db.get(
+        'SELECT delivery_details_status, delivery_address, delivery_area, delivery_fee, total FROM orders',
+      ),
+    ).toEqual({
+      delivery_details_status: 'CONFIRMED',
+      delivery_address: 'Kasoa, by the lorry station',
+      delivery_area: 'Kasoa',
+      delivery_fee: 2500,
+      total: 11_500,
+    });
+    // Nothing left to text: confirmed, and paid in cash to the rider.
+    await expect(
+      engine.record('order.send_delivery_link', { orderId: sale.orderId }, STAFF_ID),
+    ).rejects.toMatchObject({ code: 'NOTHING_TO_SEND' });
+  });
 });

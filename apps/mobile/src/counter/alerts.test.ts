@@ -150,7 +150,64 @@ describe('payment links from this tablet', () => {
   });
 
   it('stays quiet about a link it has never seen before', () => {
-    const heard: Heard = { orders: new Set(), links: new Map() };
+    const heard: Heard = { orders: new Set(), links: new Map(), deliveries: new Map() };
     expect(listen(heard, [mine], [link({ status: 'SENT' })], context).alerts).toEqual([]);
+  });
+});
+
+describe('deliveries whose customer gives their own details', () => {
+  const delivery = (extra: Partial<WatchedOrder> = {}) =>
+    order({
+      id: 'd1',
+      display_number: 'A9',
+      source: 'POS',
+      type: 'DELIVERY',
+      device_id: HERE,
+      delivery_details_status: 'WAITING',
+      delivery_link_sent_at: null,
+      delivery_link_failure: null,
+      delivery_fee_pending: 0,
+      delivery_area: null,
+      customer_phone: '+233241234567',
+      ...extra,
+    });
+
+  it('says when the text goes, and when it fails', () => {
+    expect(
+      after({ orders: [delivery()] }, { orders: [delivery({ delivery_link_sent_at: 'now' })] })
+        .alerts,
+    ).toEqual([expect.objectContaining({ title: 'Delivery link sent', chime: false })]);
+    expect(
+      after(
+        { orders: [delivery()] },
+        { orders: [delivery({ delivery_link_failure: 'No credit.' })] },
+      ).alerts,
+    ).toEqual([expect.objectContaining({ title: 'Delivery link didn’t go', tone: 'problem' })]);
+  });
+
+  it('rings when a cash-on-delivery customer confirms, since it goes to the kitchen', () => {
+    const waiting = delivery({ pay_on_collection: 1, delivery_link_sent_at: 'now' });
+    const confirmed = delivery({
+      pay_on_collection: 1,
+      delivery_details_status: 'CONFIRMED',
+      delivery_fee_pending: 1,
+      delivery_area: 'Kasoa',
+    });
+    expect(after({ orders: [waiting] }, { orders: [confirmed] }).alerts).toEqual([
+      expect.objectContaining({
+        title: 'A9: delivery details are in',
+        detail: 'Cash on delivery. It’s with the kitchen. Set the delivery fee for Kasoa.',
+        chime: true,
+      }),
+    ]);
+  });
+
+  it("stays quiet about another tablet's deliveries, and one it has only just seen", () => {
+    const theirs = delivery({ device_id: 'tablet-b' });
+    expect(
+      after({ orders: [theirs] }, { orders: [{ ...theirs, delivery_details_status: 'CONFIRMED' }] })
+        .alerts,
+    ).toEqual([]);
+    expect(after({ orders: [] }, { orders: [delivery()] }).alerts).toEqual([]);
   });
 });
