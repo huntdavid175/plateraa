@@ -1,5 +1,6 @@
 import type { CommandHandlers } from '../sync.types';
 import { customerUpsert } from './customers';
+import { orderSendDeliveryLink, orderSetDelivery } from './delivery';
 import { paymentRequestLink } from './links';
 import { paymentRecordCash, paymentRecordPlatform } from './money';
 import {
@@ -21,6 +22,8 @@ export const HANDLERS: CommandHandlers = {
   'order.hold': orderHold,
   'order.resume': orderResume,
   'order.cancel': orderCancel,
+  'order.set_delivery': orderSetDelivery,
+  'order.send_delivery_link': orderSendDeliveryLink,
   'payment.record_cash': paymentRecordCash,
   'payment.record_platform': paymentRecordPlatform,
   'payment.request_link': paymentRequestLink,

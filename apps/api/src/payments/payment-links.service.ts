@@ -8,6 +8,7 @@ import {
 import {
   and,
   asc,
+  customers,
   eq,
   inArray,
   isNull,
@@ -39,6 +40,7 @@ import {
   MOOLRE,
   MOOLRE_CALLBACK_IPS,
   MoolreError,
+  deliveryMessage,
   linkMessage,
   type MoolreAccount,
   type MoolreApi,
@@ -165,14 +167,132 @@ export class PaymentLinks implements OnApplicationBootstrap, OnApplicationShutdo
 
   async work(): Promise<void> {
     await this.sendQueued();
+    await this.sendDeliveryLinks();
     await this.checkOpen();
     await this.closeUnpaid();
+  }
+
+  /** The customer's page for an order, where they give delivery details, pay and follow it. */
+  orderPageUrl(slug: string, token: string): string {
+    return `${this.env.STOREFRONT_URL}/${slug}/o/${token}`;
+  }
+
+  private async sendDeliveryLinks(): Promise<void> {
+    const due = await withPlatform(this.db, (tx) =>
+      tx
+        .select({ id: orders.id, tenantId: orders.tenantId })
+        .from(orders)
+        .where(
+          and(
+            sql`${orders.deliveryDetailsStatus} is not null and ${orders.deliveryLinkSentAt} is null`,
+            isNull(orders.deliveryLinkFailure),
+            or(
+              isNull(orders.deliveryLinkClaimedAt),
+              lt(orders.deliveryLinkClaimedAt, new Date(Date.now() - CLAIM_MS)),
+            ),
+          ),
+        )
+        .orderBy(asc(orders.createdAt))
+        .limit(20),
+    );
+    for (const order of due) await this.sendDeliveryLink(order.tenantId, order.id);
+  }
+
+  /**
+   * Texts a customer the page where they give their own delivery details (17 Dec, user
+   * decision), then pay by link or confirm cash on delivery. Claimed first, like a payment link.
+   */
+  async sendDeliveryLink(tenantId: string, orderId: string): Promise<void> {
+    const claimed = await withTenant(this.db, tenantId, async (tx) => {
+      const [order] = await tx
+        .update(orders)
+        .set({
+          deliveryLinkAttempts: sql`${orders.deliveryLinkAttempts} + 1`,
+          deliveryLinkClaimedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(orders.id, orderId),
+            isNull(orders.deliveryLinkSentAt),
+            isNull(orders.deliveryLinkFailure),
+            or(
+              isNull(orders.deliveryLinkClaimedAt),
+              lt(orders.deliveryLinkClaimedAt, new Date(Date.now() - CLAIM_MS)),
+            ),
+          ),
+        )
+        .returning();
+      if (!order) return null;
+      const [business] = await tx.select({ name: tenants.name, slug: tenants.slug }).from(tenants);
+      const [customer] = order.customerId
+        ? await tx
+            .select({ phone: customers.phone })
+            .from(customers)
+            .where(eq(customers.id, order.customerId))
+        : [];
+      return { order, business: business!, phone: customer?.phone ?? null };
+    });
+    if (!claimed) return;
+    const { order, business, phone } = claimed;
+
+    const fail = (failure: string) =>
+      withTenant(this.db, tenantId, (tx) =>
+        tx
+          .update(orders)
+          .set({ deliveryLinkFailure: failure })
+          .where(and(eq(orders.id, order.id), isNull(orders.deliveryLinkSentAt))),
+      );
+
+    if (order.status === 'CANCELLED' || order.status === 'REFUNDED') {
+      await fail('The order was cancelled before the text went out.');
+      return;
+    }
+    if (!phone || !order.trackToken) {
+      await fail("There's no number to text the customer.");
+      return;
+    }
+    try {
+      await this.moolre.sendSms({
+        phone,
+        message: deliveryMessage(
+          business.name,
+          order.displayNumber,
+          this.orderPageUrl(business.slug, order.trackToken),
+          !order.payOnCollection,
+        ),
+        ref: `${order.id}-d${order.deliveryLinkAttempts}`,
+      });
+      await withTenant(this.db, tenantId, (tx) =>
+        tx
+          .update(orders)
+          .set({ deliveryLinkSentAt: new Date(), deliveryLinkFailure: null })
+          .where(eq(orders.id, order.id)),
+      );
+    } catch (error) {
+      if (
+        error instanceof MoolreError &&
+        error.retryable &&
+        order.deliveryLinkAttempts < MAX_ATTEMPTS
+      ) {
+        return;
+      }
+      if (error instanceof MoolreError) {
+        this.logger.warn(`Delivery link for ${order.id}: ${error.code} ${error.message}`);
+      } else {
+        this.report(`Delivery link for ${order.id} failed`, error);
+      }
+      await fail(failureWords(error, 'text'));
+    }
   }
 
   /**
    * Orders waiting for payment whose links all ran out (or failed) over 2 hours ago, and none is
    * still open, close as not paid: they leave the tablet's queue and the vendor's orders to chase.
    * An order with no link at all (held at the counter, to be paid in cash) is left alone.
+   *
+   * A delivery whose customer gives their own details and pays by link (17 Dec) may never get a
+   * Moolre link: one is only made when they tap Make payment. The text with their page then
+   * counts as its link, running out as long after it went as a payment link would.
    */
   async closeUnpaid({
     now = Date.now(),
@@ -184,12 +304,16 @@ export class PaymentLinks implements OnApplicationBootstrap, OnApplicationShutdo
     const stale = await withPlatform(this.db, (tx) =>
       tx.execute<{ id: string; tenant_id: string }>(sql`
         select o.id, o.tenant_id from orders o
-        where o.deleted_at is null and ${AWAITING} ${ofTenant}
-          and exists (select 1 from payment_links l where l.order_id = o.id and l.deleted_at is null)
+        where o.deleted_at is null and ${AWAITING} and not o.pay_on_collection ${ofTenant}
+          and (exists (select 1 from payment_links l where l.order_id = o.id and l.deleted_at is null)
+            or o.delivery_link_sent_at is not null)
           and not exists (select 1 from payment_links l where l.order_id = o.id and l.deleted_at is null
             and l.status in ('QUEUED', 'SENT'))
-          and (select max(coalesce(l.expires_at, l.created_at)) from payment_links l
-            where l.order_id = o.id and l.deleted_at is null) < ${cutoff}::timestamptz
+          and greatest(
+            (select max(coalesce(l.expires_at, l.created_at)) from payment_links l
+              where l.order_id = o.id and l.deleted_at is null),
+            o.delivery_link_sent_at + make_interval(mins => ${this.env.PAYMENT_LINK_MINUTES}::int)
+          ) < ${cutoff}::timestamptz
         order by o.id limit 50`),
     );
     let closed = 0;
@@ -397,6 +521,7 @@ export class PaymentLinks implements OnApplicationBootstrap, OnApplicationShutdo
   async openForCustomer(
     tenantId: string,
     linkId: string,
+    redirectUrl?: string,
   ): Promise<{ url: string } | { failure: string }> {
     const { link, account } = await withTenant(this.db, tenantId, async (tx) => {
       const [found] = await tx.select().from(paymentLinks).where(eq(paymentLinks.id, linkId));
@@ -411,6 +536,7 @@ export class PaymentLinks implements OnApplicationBootstrap, OnApplicationShutdo
         amount: link.amount,
         callbackUrl: this.callbackUrl(),
         expiresInMinutes: this.env.PAYMENT_LINK_MINUTES,
+        ...(redirectUrl ? { redirectUrl } : {}),
       });
       const sentAt = new Date();
       await withTenant(this.db, tenantId, (tx) =>

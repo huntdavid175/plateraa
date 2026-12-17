@@ -20,9 +20,11 @@ export const dueSql = sql`(${orders.total} - case when ${orders.deliveryFeeColle
 /**
  * Waiting for payment (`isAwaitingPayment` in @brixx/shared, in SQL): with pay before prep on, an
  * order that isn't fully paid hasn't gone to the kitchen, and may never be paid. An online order
- * paid when it's collected is cooked first, so it never waits.
+ * paid when it's collected is cooked first, so it never waits. A delivery still waiting for the
+ * customer's own details (17 Dec, `awaitsDeliveryDetails`) waits too, however it's paid: it hasn't
+ * gone to the kitchen either.
  */
-export const awaitingPayment = sql`(${orders.status} in ('NEW', 'CONFIRMED') and not ${orders.payOnCollection} and ${orders.amountPaid} < ${dueSql} and coalesce((select ts.require_payment_before_prep from tenant_settings ts where ts.tenant_id = ${orders.tenantId}), true))`;
+export const awaitingPayment = sql`((${orders.status} in ('NEW', 'CONFIRMED') and not ${orders.payOnCollection} and ${orders.amountPaid} < ${dueSql} and coalesce((select ts.require_payment_before_prep from tenant_settings ts where ts.tenant_id = ${orders.tenantId}), true)) or (${orders.status} in ('NEW', 'CONFIRMED') and coalesce(${orders.deliveryDetailsStatus} = 'WAITING', false)))`;
 
 /**
  * Orders that count as sales: ones going ahead. Not cancelled or refunded, and not waiting for a

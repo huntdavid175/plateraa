@@ -22,10 +22,19 @@ export interface PaymentStatus {
   transactionId: string | null;
 }
 
+export interface LinkInput {
+  reference: string;
+  amount: Pesewas;
+  callbackUrl: string;
+  expiresInMinutes: number;
+  /** Where Moolre's page sends the customer once they've paid: our page for the order. */
+  redirectUrl?: string;
+}
+
 export interface MoolreApi {
   createLink(
     account: MoolreAccount,
-    input: { reference: string; amount: Pesewas; callbackUrl: string; expiresInMinutes: number },
+    input: LinkInput,
   ): Promise<{ url: string; reference: string | null }>;
   /** Null when Moolre doesn't know the reference yet: nobody has started paying. */
   paymentStatus(account: MoolreAccount, reference: string): Promise<PaymentStatus | null>;
@@ -62,6 +71,20 @@ export function linkMessage(business: string, orderNumber: string, amount: Pesew
   return `${business.slice(0, 30).trim()}: pay GHS ${moolreAmount(amount)} for order ${orderNumber}: ${url}`;
 }
 
+/**
+ * The text with the page where a customer gives their own delivery details (17 Dec): to pay for
+ * the food from there by link, or to confirm cash on delivery.
+ */
+export function deliveryMessage(
+  business: string,
+  orderNumber: string,
+  url: string,
+  paysByLink: boolean,
+) {
+  const what = paysByLink ? 'add your delivery details and pay' : 'confirm your delivery details';
+  return `${business.slice(0, 30).trim()}: ${what} for order ${orderNumber}: ${url}`;
+}
+
 /** Moolre's callback addresses for payment links (docs: Authentication), one signal among several. */
 export const MOOLRE_CALLBACK_IPS = new Set([
   '174.138.44.22',
@@ -91,16 +114,14 @@ export class MoolreHttpClient implements MoolreApi {
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
-  async createLink(
-    account: MoolreAccount,
-    input: { reference: string; amount: Pesewas; callbackUrl: string; expiresInMinutes: number },
-  ) {
+  async createLink(account: MoolreAccount, input: LinkInput) {
     const envelope = await this.post('/embed/link', this.accountHeaders(account), {
       type: 1,
       amount: moolreAmount(input.amount),
       email: account.email,
       externalref: input.reference,
       callback: input.callbackUrl,
+      ...(input.redirectUrl ? { redirect: input.redirectUrl } : {}),
       reusable: '0',
       expiration_time: input.expiresInMinutes,
       currency: 'GHS',

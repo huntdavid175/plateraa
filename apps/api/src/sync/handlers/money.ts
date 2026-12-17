@@ -12,7 +12,12 @@ import {
 } from '@brixx/shared';
 import { ulid } from 'ulid';
 import { recordAudit } from '../../audit/audit';
-import { CommandRejected, type CommandHandler, type HandlerContext } from '../sync.types';
+import {
+  CommandRejected,
+  type ActingContext,
+  type CommandHandler,
+  type HandlerContext,
+} from '../sync.types';
 import { deviceTime, loadOrder, recordOrderEvent } from './common';
 import { loadOpenShift } from './shifts';
 
@@ -52,7 +57,7 @@ export async function addToAmountPaid(ctx: HandlerContext, orderId: string, amou
 
 /** Pay before prep: the payment that clears an order sends it to the kitchen, with no extra tap. */
 export async function startPrepIfPaid(
-  ctx: HandlerContext,
+  ctx: ActingContext,
   order: Order,
   amountPaid: Pesewas,
 ): Promise<OrderStatus> {

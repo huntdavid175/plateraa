@@ -109,6 +109,15 @@ function withoutExtraCosts<T extends { modifiers: { unitCost?: unknown }[] }>(ro
 }
 
 /** Drizzle wraps driver errors; the Postgres error (with its code) is the cause. */
+/** A command after which the server texts a customer: a payment link, or their delivery page. */
+function textsCustomer(command: SyncCommand): boolean {
+  return (
+    command.type === 'payment.request_link' ||
+    command.type === 'order.send_delivery_link' ||
+    (command.type === 'order.create' && Boolean(command.payload.delivery?.detailsFromCustomer))
+  );
+}
+
 function postgresError(error: unknown): { code?: string; constraint?: string } {
   const candidate = error instanceof Error && error.cause ? error.cause : error;
   return typeof candidate === 'object' && candidate !== null ? candidate : {};
@@ -149,10 +158,11 @@ export class SyncService {
         command,
       );
       results.push(result);
-      if (result.status === 'APPLIED' && command.type === 'payment.request_link') linkAsked = true;
+      if (result.status === 'APPLIED' && textsCustomer(command)) linkAsked = true;
       if (result.status === 'RETRY') break;
     }
     // Links are made and texted outside the sync, so a slow Moolre never holds up a tablet.
+    // That's payment links, and the page where a customer gives their own delivery details.
     if (linkAsked) this.paymentLinks.sendSoon();
     return results;
   }

@@ -93,6 +93,22 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const DELIVERY_FEE_COLLECTORS = ['VENDOR', 'RIDER'] as const;
 export type DeliveryFeeCollector = (typeof DELIVERY_FEE_COLLECTORS)[number];
 
+/**
+ * A delivery taken at the counter whose customer gives their own details on a Brixx page (17 Dec,
+ * user decision): WAITING until they pick their area and confirm the address, then CONFIRMED and
+ * locked (staff change it after a call). Null on every other order. The kitchen never sees one
+ * that's WAITING, and it isn't a sale yet.
+ */
+export const DELIVERY_DETAILS_STATUSES = ['WAITING', 'CONFIRMED'] as const;
+export type DeliveryDetailsStatus = (typeof DELIVERY_DETAILS_STATUSES)[number];
+
+/**
+ * How that customer pays for the food: a Moolre link from the same page once their details are
+ * in, or cash to the rider. The delivery fee always goes to the rider, who keeps it.
+ */
+export const DELIVERY_DETAILS_PAYMENTS = ['LINK', 'CASH_ON_DELIVERY'] as const;
+export type DeliveryDetailsPayment = (typeof DELIVERY_DETAILS_PAYMENTS)[number];
+
 export const SHIFT_STATUSES = ['OPEN', 'CLOSED'] as const;
 export type ShiftStatus = (typeof SHIFT_STATUSES)[number];
 

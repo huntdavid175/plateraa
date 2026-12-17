@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { Capability } from './capabilities.js';
-import { DELIVERY_FEE_COLLECTORS, ORDER_SOURCES, isDeliveryPlatform } from './enums.js';
+import {
+  DELIVERY_DETAILS_PAYMENTS,
+  DELIVERY_FEE_COLLECTORS,
+  ORDER_SOURCES,
+  isDeliveryPlatform,
+} from './enums.js';
 import type { Pesewas } from './money.js';
 import { ORDER_STATUSES, ORDER_TYPES } from './order-state.js';
 import { normalizeGhanaPhone } from './phone.js';
@@ -68,10 +73,17 @@ const orderCreate = z
     customer: z.object({ phone: phoneSchema, name: text(80).optional() }).optional(),
     delivery: z
       .object({
-        address: text(300),
+        /** Optional only when the customer gives their own details: then it's a first guess. */
+        address: text(300).optional(),
         zoneId: ulid.optional(),
         fee: nonNegativeMoney,
         feeCollectedBy: z.enum(DELIVERY_FEE_COLLECTORS).optional(),
+        /**
+         * The customer gives their own details (17 Dec, user decision): they're texted a page where
+         * they pick their area and confirm the address, then pay by link or confirm cash on
+         * delivery. The area sets the fee there, which the rider collects and keeps.
+         */
+        detailsFromCustomer: z.enum(DELIVERY_DETAILS_PAYMENTS).optional(),
       })
       .optional(),
     note: text(300).optional(),
@@ -83,6 +95,23 @@ const orderCreate = z
         code: 'custom',
         path: ['delivery'],
         message: 'Delivery orders need an address and fee',
+      });
+    }
+    const delivery = order.delivery;
+    if (delivery?.detailsFromCustomer) {
+      // The customer picks the area on their page; the fee is the rider's, never the vendor's.
+      if (delivery.zoneId || delivery.fee !== 0 || delivery.feeCollectedBy === 'VENDOR') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['delivery'],
+          message: 'The customer picks the area, and the rider keeps the fee',
+        });
+      }
+    } else if (delivery && !delivery.address) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['delivery', 'address'],
+        message: 'Delivery orders need an address',
       });
     }
     if (order.type !== 'DELIVERY' && order.delivery) {
@@ -154,6 +183,26 @@ const paymentRecordPlatform = z.object({
  */
 const paymentRequestLink = z.object({ linkId: ulid, orderId: ulid, phone: phoneSchema });
 
+/**
+ * Staff change a customer-given delivery's details after a call (they're locked to the customer
+ * once confirmed), set the fee for an area the vendor has no zone for, or confirm the details for
+ * a customer who can't use the page. Either a zone or the area's name; the fee is the rider's.
+ */
+const orderSetDelivery = z
+  .strictObject({
+    orderId: ulid,
+    address: text(300),
+    zoneId: ulid.optional(),
+    area: text(80).optional(),
+    fee: nonNegativeMoney,
+    /** Staff confirm the details for the customer, so the kitchen can start. */
+    confirm: z.literal(true).optional(),
+  })
+  .refine((p) => !(p.zoneId && p.area), {
+    path: ['area'],
+    message: 'Either a delivery zone or an area, not both',
+  });
+
 const shiftOpen = z.object({ shiftId: ulid, float: nonNegativeMoney });
 
 /** Drops (cash taken out to the safe or the owner) and pay-ins. Payouts are dashboard-only. */
@@ -212,6 +261,8 @@ export const syncCommandSchema = z.discriminatedUnion('type', [
   command('order.hold', orderRef),
   command('order.resume', orderRef),
   command('order.cancel', orderCancel),
+  command('order.set_delivery', orderSetDelivery),
+  command('order.send_delivery_link', orderRef),
   command('payment.record_cash', paymentRecordCash),
   command('payment.record_platform', paymentRecordPlatform),
   command('payment.request_link', paymentRequestLink),
@@ -248,6 +299,8 @@ export const COMMAND_CAPABILITY: Record<SyncCommandType, Capability> = {
   'order.hold': 'orders.take',
   'order.resume': 'orders.take',
   'order.cancel': 'orders.cancel',
+  'order.set_delivery': 'orders.take',
+  'order.send_delivery_link': 'orders.take',
   'payment.record_cash': 'payments.record',
   'payment.record_platform': 'payments.record',
   'payment.request_link': 'payments.record',

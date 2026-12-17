@@ -1,4 +1,4 @@
-import type { DeliveryFeeCollector } from './enums.js';
+import type { DeliveryDetailsStatus, DeliveryFeeCollector } from './enums.js';
 import { ZERO, sub, type Pesewas } from './money.js';
 import type { OrderStatus } from './order-state.js';
 
@@ -10,6 +10,16 @@ export interface PayableOrder {
   amountPaid: Pesewas;
   /** An online order paid in cash when it's collected: cooked first, whatever pay before prep says. */
   payOnCollection?: boolean;
+  /** A counter delivery whose customer gives their own details: WAITING until they do. */
+  deliveryDetailsStatus?: DeliveryDetailsStatus | null;
+}
+
+/**
+ * A counter delivery still waiting for the customer's own details (17 Dec, user decision). It stays
+ * off the kitchen whatever pay before prep says, and isn't a sale yet.
+ */
+export function awaitsDeliveryDetails(order: Pick<PayableOrder, 'deliveryDetailsStatus'>): boolean {
+  return order.deliveryDetailsStatus === 'WAITING';
 }
 
 /** What the vendor collects on an order: the total, less the delivery fee when the rider kept it. */
@@ -41,7 +51,12 @@ export function isAwaitingPayment(order: PayableOrder, requirePaymentBeforePrep:
 
 /** Whether the payment that just landed should send the order to the kitchen, with no extra tap. */
 export function paymentStartsPrep(order: PayableOrder, requirePaymentBeforePrep: boolean): boolean {
-  return requirePaymentBeforePrep && order.status === 'CONFIRMED' && isFullyPaid(order);
+  return (
+    requirePaymentBeforePrep &&
+    order.status === 'CONFIRMED' &&
+    !awaitsDeliveryDetails(order) &&
+    isFullyPaid(order)
+  );
 }
 
 /**

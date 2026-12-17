@@ -5,6 +5,7 @@ import {
   ARRIVAL_METHODS,
   CASH_MOVEMENT_TYPES,
   DELIVERY_APP_STATUSES,
+  DELIVERY_DETAILS_STATUSES,
   DELIVERY_FEE_COLLECTORS,
   EXPENSE_CATEGORIES,
   EXPENSE_METHODS,
@@ -37,6 +38,7 @@ export const paymentMethod = pgEnum('payment_method', PAYMENT_METHODS);
 export const paymentStatus = pgEnum('payment_status', PAYMENT_STATUSES);
 export const paymentLinkStatus = pgEnum('payment_link_status', PAYMENT_LINK_STATUSES);
 export const deliveryFeeCollector = pgEnum('delivery_fee_collector', DELIVERY_FEE_COLLECTORS);
+export const deliveryDetailsStatus = pgEnum('delivery_details_status', DELIVERY_DETAILS_STATUSES);
 export const shiftStatus = pgEnum('shift_status', SHIFT_STATUSES);
 export const cashMovementType = pgEnum('cash_movement_type', CASH_MOVEMENT_TYPES);
 export const stockKind = pgEnum('stock_kind', STOCK_KINDS);

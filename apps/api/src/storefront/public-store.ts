@@ -16,6 +16,7 @@ import {
   and,
   asc,
   categories,
+  customers,
   deliveryZones,
   desc,
   eq,
@@ -45,6 +46,7 @@ import {
 } from '@brixx/db';
 import {
   DEFAULT_STORE_HOURS,
+  DELIVERY_DETAILS_STATUSES,
   ORDER_STATUSES,
   ORDER_TYPES,
   STORE_DAYS,
@@ -77,6 +79,7 @@ import {
   recordOrderEvent,
   upsertCustomer,
 } from '../sync/handlers/common';
+import { activeZone, saveDeliveryDetails } from '../sync/handlers/delivery';
 import { priceLines } from '../sync/handlers/orders';
 import { CommandRejected, type HandlerContext } from '../sync/sync.types';
 import { onlineStaffId } from './online-staff';
@@ -204,6 +207,20 @@ class PlacedDto extends createZodDto(
   }),
 ) {}
 
+const deliveryDetailsSchema = z
+  .object({
+    zoneId: z.string().max(40).optional(),
+    /** Their own area, when it isn't one of the store's. */
+    area: text(80).optional(),
+    address: text(300),
+  })
+  .refine((d) => Boolean(d.zoneId) !== Boolean(d.area), {
+    path: ['zoneId'],
+    message: 'Pick your area, or name it under Other',
+  });
+type DeliveryDetailsInput = z.infer<typeof deliveryDetailsSchema>;
+class DeliveryDetailsDto extends createZodDto(deliveryDetailsSchema) {}
+
 class PayDto extends createZodDto(
   z.object({ payUrl: nullableText(), payProblem: nullableText() }),
 ) {}
@@ -226,6 +243,27 @@ class TrackedDto extends createZodDto(
     amountDue: money,
     amountPaid: money,
     deliveryAddress: nullableText(),
+    /**
+     * A delivery taken at the counter whose customer gives their own details (17 Dec): WAITING
+     * until they do on this page, then CONFIRMED and locked. Null on every other order.
+     */
+    deliveryDetails: z
+      .enum(DELIVERY_DETAILS_STATUSES)
+      .nullable()
+      .meta({
+        type: 'string',
+        enum: [...DELIVERY_DETAILS_STATUSES],
+        nullable: true,
+      }),
+    deliveryZoneId: nullableText(),
+    /** The area the customer named when theirs wasn't listed. */
+    deliveryArea: nullableText(),
+    /** They named their own area: the store still sets the rider's fee. */
+    deliveryFeePending: z.boolean(),
+    /** Who collects the delivery fee: the rider keeps it on these orders. */
+    riderKeepsFee: z.boolean(),
+    /** The areas the store delivers to, for the customer to pick from (only while WAITING). */
+    zones: z.array(z.object({ id: z.string(), name: z.string(), fee: money })),
     lines: z.array(
       z.object({
         name: z.string(),
@@ -493,7 +531,11 @@ export class PublicStoreService {
     if (!placed.linkId) {
       return { token: placed.token, number: placed.number, payUrl: null, payProblem: null };
     }
-    const opened = await this.links.openForCustomer(tenant.id, placed.linkId);
+    const opened = await this.links.openForCustomer(
+      tenant.id,
+      placed.linkId,
+      this.links.orderPageUrl(tenant.slug, placed.token),
+    );
     return {
       token: placed.token,
       number: placed.number,
@@ -772,7 +814,9 @@ export class PublicStoreService {
     const found = await this.orderOf(token);
     return withTenant(this.db, found.tenantId, async (tx) => {
       const [order] = await tx.select().from(orders).where(eq(orders.id, found.id));
-      const [tenant] = await tx.select({ name: tenants.name, slug: tenants.slug }).from(tenants);
+      const [tenant] = await tx
+        .select({ name: tenants.name, slug: tenants.slug, contactPhone: tenants.contactPhone })
+        .from(tenants);
       const [settings] = await tx.select().from(tenantSettings);
       const lines = await tx
         .select()
@@ -787,11 +831,19 @@ export class PublicStoreService {
         .limit(1);
       const payable =
         link?.status === 'SENT' && link.expiresAt !== null && link.expiresAt > new Date();
+      const zones =
+        order!.deliveryDetailsStatus === 'WAITING'
+          ? await tx
+              .select({ id: deliveryZones.id, name: deliveryZones.name, fee: deliveryZones.fee })
+              .from(deliveryZones)
+              .where(and(eq(deliveryZones.active, true), isNull(deliveryZones.deletedAt)))
+              .orderBy(asc(deliveryZones.position), asc(deliveryZones.name))
+          : [];
       return {
         number: order!.displayNumber,
         storeSlug: tenant!.slug,
         storeName: tenant!.name,
-        storePhone: settings?.storefrontPhone ?? null,
+        storePhone: settings?.storefrontPhone ?? tenant!.contactPhone ?? null,
         theme: settings?.storefrontTheme ?? 'orange',
         type: order!.type,
         status: order!.status,
@@ -802,6 +854,12 @@ export class PublicStoreService {
         amountDue: amountDue(order!),
         amountPaid: order!.amountPaid,
         deliveryAddress: order!.deliveryAddress,
+        deliveryDetails: order!.deliveryDetailsStatus,
+        deliveryZoneId: order!.deliveryZoneId,
+        deliveryArea: order!.deliveryArea,
+        deliveryFeePending: order!.deliveryFeePending,
+        riderKeepsFee: order!.deliveryFeeCollectedBy === 'RIDER',
+        zones,
         lines: lines.map((line) => ({
           name: line.name,
           variantName: line.variantName,
@@ -826,7 +884,14 @@ export class PublicStoreService {
         throw new ConflictException('This order was cancelled');
       }
       if (order!.payOnCollection) {
-        throw new BadRequestException('This order is paid when you collect it');
+        throw new BadRequestException(
+          order!.deliveryDetailsStatus
+            ? 'This order is paid in cash when it’s delivered'
+            : 'This order is paid when you collect it',
+        );
+      }
+      if (order!.deliveryDetailsStatus === 'WAITING') {
+        throw new ConflictException('Add your delivery details first');
       }
       const owed = sub(amountDue(order!), order!.amountPaid);
       if (owed <= 0) return { url: null, linkId: null };
@@ -839,11 +904,17 @@ export class PublicStoreService {
 
       const [account] = await tx.select({ id: moolreAccounts.tenantId }).from(moolreAccounts);
       if (!account) throw new ConflictException("This store can't take payments online yet");
-      const [customer] = await tx
+      const [earlier] = await tx
         .select({ phone: paymentLinks.phone })
         .from(paymentLinks)
         .where(eq(paymentLinks.orderId, found.id))
         .limit(1);
+      const [customer] = order!.customerId
+        ? await tx
+            .select({ phone: customers.phone })
+            .from(customers)
+            .where(eq(customers.id, order!.customerId))
+        : [];
       const linkId = ulid();
       const now = new Date();
       await tx.insert(paymentLinks).values({
@@ -852,20 +923,94 @@ export class PublicStoreService {
         orderId: found.id,
         status: 'QUEUED',
         amount: owed,
-        phone: customer?.phone ?? '',
-        requestedBy: await onlineStaffId(tx, found.tenantId),
-        deviceId: null,
+        phone: earlier?.phone ?? customer?.phone ?? '',
+        // Whoever took the order (the hidden "Online store" member for an online one), and the
+        // tablet it was taken on, which then hears when it's paid.
+        requestedBy: order!.createdBy,
+        deviceId: order!.deviceId,
         createdAtDevice: now,
         checkedAt: now,
       });
       return { url: null, linkId };
     });
     if (ready.url || !ready.linkId) return { payUrl: ready.url, payProblem: null };
-    const opened = await this.links.openForCustomer(found.tenantId, ready.linkId);
+    const opened = await this.links.openForCustomer(
+      found.tenantId,
+      ready.linkId,
+      await this.pageOf(found.tenantId, token),
+    );
     return {
       payUrl: 'url' in opened ? opened.url : null,
       payProblem: 'failure' in opened ? opened.failure : null,
     };
+  }
+
+  /** The order's own page, where Moolre sends the customer back to once they've paid. */
+  private async pageOf(tenantId: string, token: string) {
+    const [tenant] = await withTenant(this.db, tenantId, (tx) =>
+      tx.select({ slug: tenants.slug }).from(tenants),
+    );
+    return this.links.orderPageUrl(tenant!.slug, token);
+  }
+
+  /**
+   * The customer's own delivery details (17 Dec, user decision): their area (one of the store's,
+   * whose fee the rider collects, or their own, whose fee the store sets) and the address, saved
+   * once. They're then locked: a change is a call to the store. Cash on delivery goes to the
+   * kitchen now; paying by link, once it's paid.
+   */
+  async deliveryDetails(token: string, input: DeliveryDetailsInput) {
+    const found = await this.orderOf(token);
+    this.perOrder.take(`details:${found.id}`);
+    await withTenant(this.db, found.tenantId, async (tx) => {
+      const [order] = await tx.select().from(orders).where(eq(orders.id, found.id)).for('update');
+      if (!order!.deliveryDetailsStatus) {
+        throw new BadRequestException('This order doesn’t need your delivery details');
+      }
+      if (order!.status === 'CANCELLED' || order!.status === 'REFUNDED') {
+        throw new ConflictException('This order was cancelled');
+      }
+      if (order!.deliveryDetailsStatus === 'CONFIRMED') {
+        throw new ConflictException(
+          'Your details are already with the store. Call them to change anything.',
+        );
+      }
+      const zone = input.zoneId ? await activeZone({ tx }, input.zoneId) : null;
+      if (input.zoneId && !zone) {
+        throw new BadRequestException('That area isn’t on the list any more. Pick it again.');
+      }
+      const [settings] = await tx
+        .select({ requirePaymentBeforePrep: tenantSettings.requirePaymentBeforePrep })
+        .from(tenantSettings);
+      const [tenant] = await tx.select({ timezone: tenants.timezone }).from(tenants);
+      const now = new Date();
+      const ctx = {
+        tx,
+        tenant: {
+          id: found.tenantId,
+          timezone: tenant?.timezone ?? 'Africa/Accra',
+          requirePaymentBeforePrep: settings?.requirePaymentBeforePrep ?? true,
+        },
+        device: { id: null, tenantId: found.tenantId, locationId: order!.locationId, code: '' },
+        // The customer did this: the order's story shows no staff name.
+        staff: { staffId: null },
+        command: { deviceTs: now.toISOString() },
+      };
+      await saveDeliveryDetails(
+        ctx,
+        order!,
+        {
+          address: input.address,
+          zoneId: zone?.id ?? null,
+          area: zone ? null : (input.area ?? null),
+          fee: zone?.fee ?? (0 as Pesewas),
+          feePending: !zone,
+        },
+        true,
+        { actorPlatform: 'customer' },
+      );
+    });
+    return this.tracked(token);
   }
 
   /** Back from the payment page: asks Moolre now rather than waiting for its callback. */
@@ -916,6 +1061,13 @@ export class PublicStoreController {
   @ApiOkResponse({ type: PayDto.Output })
   pay(@Param('token') token: string) {
     return this.store.pay(token);
+  }
+
+  @Post('orders/:token/delivery')
+  @HttpCode(200)
+  @ApiOkResponse({ type: TrackedDto.Output })
+  deliveryDetails(@Param('token') token: string, @Body() body: DeliveryDetailsDto) {
+    return this.store.deliveryDetails(token, body);
   }
 
   @Post('orders/:token/check')

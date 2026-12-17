@@ -260,6 +260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/menu/items/{itemId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PhotosController_setItemPhoto"];
+        post?: never;
+        delete: operations["PhotosController_removeItemPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storefront/photos/{which}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PhotosController_setStorePhoto"];
+        post?: never;
+        delete: operations["PhotosController_removeStorePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders": {
         parameters: {
             query?: never;
@@ -612,38 +644,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/menu/items/{itemId}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["PhotosController_setItemPhoto"];
-        post?: never;
-        delete: operations["PhotosController_removeItemPhoto"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/storefront/photos/{which}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["PhotosController_setStorePhoto"];
-        post?: never;
-        delete: operations["PhotosController_removeStorePhoto"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/delivery-apps": {
         parameters: {
             query?: never;
@@ -958,6 +958,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PublicStoreController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/orders/{token}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublicStoreController_deliveryDetails"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1561,12 +1577,14 @@ export interface components {
                         name?: string;
                     };
                     delivery?: {
-                        address: string;
+                        address?: string;
                         /** Format: ulid */
                         zoneId?: string;
                         fee: number;
                         /** @enum {string} */
                         feeCollectedBy?: "VENDOR" | "RIDER";
+                        /** @enum {string} */
+                        detailsFromCustomer?: "LINK" | "CASH_ON_DELIVERY";
                     };
                     note?: string;
                     lines: {
@@ -1677,6 +1695,41 @@ export interface components {
                     /** Format: ulid */
                     orderId: string;
                     reason: string;
+                };
+            } | {
+                /** Format: ulid */
+                id: string;
+                deviceSeq: number;
+                /** Format: date-time */
+                deviceTs: string;
+                /** Format: ulid */
+                staffId: string;
+                /** @enum {string} */
+                type: "order.set_delivery";
+                payload: {
+                    /** Format: ulid */
+                    orderId: string;
+                    address: string;
+                    /** Format: ulid */
+                    zoneId?: string;
+                    area?: string;
+                    fee: number;
+                    /** @enum {boolean} */
+                    confirm?: true;
+                };
+            } | {
+                /** Format: ulid */
+                id: string;
+                deviceSeq: number;
+                /** Format: date-time */
+                deviceTs: string;
+                /** Format: ulid */
+                staffId: string;
+                /** @enum {string} */
+                type: "order.send_delivery_link";
+                payload: {
+                    /** Format: ulid */
+                    orderId: string;
                 };
             } | {
                 /** Format: ulid */
@@ -1881,6 +1934,9 @@ export interface components {
                     [key: string]: unknown;
                 }[];
             };
+        };
+        PhotoDto_Output: {
+            url: string;
         };
         OrderRowDto_Output: {
             id: string;
@@ -2488,9 +2544,6 @@ export interface components {
         ZoneSavedDto_Output: {
             id: string;
         };
-        PhotoDto_Output: {
-            url: string;
-        };
         DeliveryAppsDto_Output: {
             apps: {
                 /** @enum {string} */
@@ -2927,6 +2980,17 @@ export interface components {
             amountDue: number;
             amountPaid: number;
             deliveryAddress: string | null;
+            /** @enum {string|null} */
+            deliveryDetails: "WAITING" | "CONFIRMED" | null;
+            deliveryZoneId: string | null;
+            deliveryArea: string | null;
+            deliveryFeePending: boolean;
+            riderKeepsFee: boolean;
+            zones: {
+                id: string;
+                name: string;
+                fee: number;
+            }[];
             lines: {
                 name: string;
                 variantName: string | null;
@@ -2941,6 +3005,11 @@ export interface components {
         PayDto_Output: {
             payUrl: string | null;
             payProblem: string | null;
+        };
+        DeliveryDetailsDto: {
+            zoneId?: string;
+            area?: string;
+            address: string;
         };
         PlatformMeDto_Output: {
             id: string;
@@ -3817,6 +3886,98 @@ export interface operations {
             };
         };
     };
+    PhotosController_setItemPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/webp": string;
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoDto_Output"];
+                };
+            };
+        };
+    };
+    PhotosController_removeItemPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PhotosController_setStorePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                which: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/webp": string;
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoDto_Output"];
+                };
+            };
+        };
+    };
+    PhotosController_removeStorePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                which: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OrdersController_list: {
         parameters: {
             query?: {
@@ -4397,98 +4558,6 @@ export interface operations {
             };
         };
     };
-    PhotosController_setItemPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "image/webp": string;
-                "image/jpeg": string;
-                "image/png": string;
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PhotoDto_Output"];
-                };
-            };
-        };
-    };
-    PhotosController_removeItemPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PhotosController_setStorePhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                which: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "image/webp": string;
-                "image/jpeg": string;
-                "image/png": string;
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PhotoDto_Output"];
-                };
-            };
-        };
-    };
-    PhotosController_removeStorePhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                which: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     DeliveryAppsController_list: {
         parameters: {
             query?: never;
@@ -5042,6 +5111,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayDto_Output"];
+                };
+            };
+        };
+    };
+    PublicStoreController_deliveryDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryDetailsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedDto_Output"];
                 };
             };
         };

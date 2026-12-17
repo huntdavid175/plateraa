@@ -14,6 +14,7 @@ import { id, money, syncColumns, tenantId, timestamps } from './columns.js';
 import { customers } from './customers.js';
 import {
   arrivalMethod,
+  deliveryDetailsStatus,
   deliveryFeeCollector,
   orderSource,
   orderStatus,
@@ -60,6 +61,22 @@ export const orders = pgTable(
       .notNull()
       .default(sql`0`),
     deliveryFeeCollectedBy: deliveryFeeCollector(),
+    /**
+     * A counter delivery whose customer gives their own details (17 Dec, user decision): WAITING
+     * until they pick their area and confirm the address on the page behind `trackToken`, then
+     * CONFIRMED. Null on every other order.
+     */
+    deliveryDetailsStatus: deliveryDetailsStatus(),
+    /** The area the customer named when theirs isn't one of the vendor's zones ("Other"). */
+    deliveryArea: text(),
+    /** The customer picked "Other": staff still have to set the rider's fee. */
+    deliveryFeePending: boolean().notNull().default(false),
+    /** When the text with the customer's page went, or why it couldn't. */
+    deliveryLinkSentAt: timestamp({ withTimezone: true }),
+    deliveryLinkFailure: text(),
+    /** Tries at texting it, and when the sender last claimed it (so two servers never both do). */
+    deliveryLinkAttempts: integer().notNull().default(0),
+    deliveryLinkClaimedAt: timestamp({ withTimezone: true }),
     note: text(),
     /**
      * Minutes the kitchen said it needs, chosen when an order from outside (Bolt Food, Chowdeck,
@@ -95,6 +112,10 @@ export const orders = pgTable(
   (t) => [
     index('orders_business_date').on(t.tenantId, t.businessDate),
     index('orders_sync').on(t.tenantId, t.syncXid),
+    // The texts with a customer's delivery page still to go out, for the sender's round.
+    index('orders_delivery_link_due')
+      .on(t.createdAt)
+      .where(sql`delivery_details_status is not null and delivery_link_sent_at is null`),
   ],
 );
 

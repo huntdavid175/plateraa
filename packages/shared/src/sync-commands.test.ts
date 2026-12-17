@@ -80,6 +80,42 @@ describe('sync commands', () => {
     );
   });
 
+  it('lets the customer give their own delivery details, with the fee left to the rider', () => {
+    const order = (delivery: object) =>
+      parse({
+        ...walkIn,
+        payload: {
+          ...walkIn.payload,
+          type: 'DELIVERY',
+          customer: { phone: '0241234567' },
+          delivery,
+        },
+      }).success;
+    expect(order({ fee: 0 })).toBe(false);
+    expect(order({ fee: 0, detailsFromCustomer: 'LINK' })).toBe(true);
+    expect(order({ fee: 0, detailsFromCustomer: 'CASH_ON_DELIVERY', address: 'Osu' })).toBe(true);
+    expect(order({ fee: 0, detailsFromCustomer: 'LINK', feeCollectedBy: 'RIDER' })).toBe(true);
+    // The customer picks the area, which sets the fee, on their own page.
+    expect(order({ fee: 1500, detailsFromCustomer: 'LINK' })).toBe(false);
+    expect(order({ fee: 0, detailsFromCustomer: 'LINK', zoneId: ID.item })).toBe(false);
+    expect(order({ fee: 0, detailsFromCustomer: 'LINK', feeCollectedBy: 'VENDOR' })).toBe(false);
+    expect(order({ fee: 0, detailsFromCustomer: 'BY_PIGEON' })).toBe(false);
+  });
+
+  it('changes a delivery with a zone or an area, never both', () => {
+    const set = (payload: object) =>
+      parse({
+        ...envelope('order.set_delivery'),
+        payload: { orderId: ID.order, address: 'Osu, by the Shell', fee: 1500, ...payload },
+      }).success;
+    expect(set({})).toBe(true);
+    expect(set({ zoneId: ID.item })).toBe(true);
+    expect(set({ area: 'Kasoa', confirm: true })).toBe(true);
+    expect(set({ zoneId: ID.item, area: 'Kasoa' })).toBe(false);
+    expect(set({ confirm: false })).toBe(false);
+    expect(set({ fee: -1 })).toBe(false);
+  });
+
   it('takes delivery-app orders without a customer number', () => {
     for (const source of ['BOLT_FOOD', 'CHOWDECK', 'MENUFINDER', 'RYNO']) {
       expect(

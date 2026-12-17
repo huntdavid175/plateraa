@@ -169,6 +169,13 @@
       "when": 1797319737564,
       "tag": "0023_tablet_removed",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797487780490,
+      "tag": "0024_delivery_details",
+      "breakpoints": true
     }
   ]
 }

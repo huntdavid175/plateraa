@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pesewas } from './money.js';
 import {
   amountDue,
+  awaitsDeliveryDetails,
   isAwaitingPayment,
   paymentStartsPrep,
   refundOwed,
@@ -22,6 +23,15 @@ describe('order payment rules', () => {
     const delivered = { total: pesewas(10_000), deliveryFee: pesewas(1500) };
     expect(amountDue({ ...delivered, deliveryFeeCollectedBy: 'RIDER' })).toBe(8500);
     expect(amountDue({ ...delivered, deliveryFeeCollectedBy: 'VENDOR' })).toBe(10_000);
+  });
+
+  it("never starts prep on a delivery still waiting for the customer's details", () => {
+    const paid = order({ amountPaid: pesewas(9000) });
+    expect(paymentStartsPrep({ ...paid, deliveryDetailsStatus: 'WAITING' }, true)).toBe(false);
+    expect(paymentStartsPrep({ ...paid, deliveryDetailsStatus: 'CONFIRMED' }, true)).toBe(true);
+    expect(awaitsDeliveryDetails({ deliveryDetailsStatus: 'WAITING' })).toBe(true);
+    expect(awaitsDeliveryDetails({ deliveryDetailsStatus: null })).toBe(false);
+    expect(awaitsDeliveryDetails({})).toBe(false);
   });
 
   it('keeps an unpaid order off the prep queue while pay-first is on', () => {

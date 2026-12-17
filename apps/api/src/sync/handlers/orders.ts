@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   and,
   deliveryZones,
@@ -18,6 +19,7 @@ import {
 } from '@brixx/db';
 import {
   PricingError,
+  awaitsDeliveryDetails,
   canEditItems,
   canTransition,
   initialStatus,
@@ -257,6 +259,8 @@ export const orderCreate: CommandHandler<'order.create'> = async (ctx) => {
   });
 
   const status = initialStatus('MANUAL');
+  // The customer gives their own details on the page behind the token, texted once this commits.
+  const fromCustomer = p.delivery?.detailsFromCustomer;
   await tx.insert(orders).values({
     id: p.orderId,
     tenantId: ctx.tenant.id,
@@ -273,7 +277,15 @@ export const orderCreate: CommandHandler<'order.create'> = async (ctx) => {
     deliveryAddress: p.delivery?.address ?? null,
     deliveryZoneId: p.delivery?.zoneId ?? null,
     deliveryFee: priced.deliveryFee,
-    deliveryFeeCollectedBy: p.delivery?.feeCollectedBy ?? null,
+    deliveryFeeCollectedBy: fromCustomer ? 'RIDER' : (p.delivery?.feeCollectedBy ?? null),
+    ...(fromCustomer
+      ? {
+          deliveryDetailsStatus: 'WAITING' as const,
+          trackToken: randomBytes(16).toString('base64url'),
+          // Cash to the rider: cooked once the details are in, before it's paid.
+          payOnCollection: fromCustomer === 'CASH_ON_DELIVERY',
+        }
+      : {}),
     note: p.note ?? null,
     subtotal: priced.subtotal,
     discount: priced.discount,
@@ -372,6 +384,12 @@ export const orderSetStatus: CommandHandler<'order.set_status'> = async (ctx) =>
     throw new CommandRejected(
       'INVALID_STATUS',
       `A ${order.status.toLowerCase()} order can't be marked ${p.status.toLowerCase()}`,
+    );
+  }
+  if (p.status !== 'CONFIRMED' && awaitsDeliveryDetails(order)) {
+    throw new CommandRejected(
+      'AWAITING_DELIVERY_DETAILS',
+      "The customer hasn't confirmed their delivery details yet. It goes to the kitchen once they do",
     );
   }
   if (p.status === 'PREPARING' && isAwaitingPayment(order, ctx.tenant.requirePaymentBeforePrep)) {
