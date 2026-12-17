@@ -5,14 +5,16 @@ import { problemText } from '../tablet/api';
 import { useLocalQuery } from '../tablet/TabletProvider';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/controls';
-import { Field, Label, PhoneField } from '../ui/Field';
+import { Label, PhoneField } from '../ui/Field';
+import { PhoneIcon } from '../ui/icons';
 import { CloseButton, Overlay } from '../ui/Sheet';
 import { cedis, colors, font, radii, space, text, themedStyles } from '../ui/theme';
 import { openDrawer, openShiftOf, type Counter } from './actions';
 import { amountOf, plainAmount } from './amounts';
 import { ghanaPhone, type LinkDetails } from './checkout';
 import { AmountDisplay, Keypad } from './Keypad';
-import { CASH_ON_DELIVERY_NOTE, DELIVERY_LINK_NOTE, DELIVERY_NOTE, LINK_NOTE } from './words';
+import { DeliveryCheckout } from './DeliveryCheckout';
+import { LINK_NOTE } from './words';
 
 export interface PaymentSummary {
   number: string;
@@ -153,6 +155,12 @@ export function PaymentSheet({
               </View>
             ))}
           </ScrollView>
+          {delivery && (
+            <View style={styles.summaryDelivery}>
+              <Text style={styles.summaryName}>Delivery</Text>
+              <Text style={styles.summaryRider}>Paid to the rider</Text>
+            </View>
+          )}
           <View style={styles.summaryTotal}>
             <Text style={styles.summaryTotalLabel}>Total</Text>
             <Text style={styles.summaryTotalValue}>{cedis(summary.total)}</Text>
@@ -162,14 +170,7 @@ export function PaymentSheet({
         <View style={styles.pay}>
           <View style={styles.payHead}>
             {delivery ? (
-              <Segmented
-                options={[
-                  { value: 'link', label: 'Payment link' },
-                  { value: 'cod', label: 'Cash on delivery' },
-                ]}
-                value={mode}
-                onChange={setMode}
-              />
+              <Text style={styles.payTitle}>How will the customer pay?</Text>
             ) : mode === 'drawer' ? (
               <Text style={styles.payTitle}>Open the cash drawer</Text>
             ) : allowLink ? (
@@ -248,44 +249,33 @@ export function PaymentSheet({
               </>
             )}
 
-            {(mode === 'link' || mode === 'cod') && (
+            {delivery && (mode === 'link' || mode === 'cod') && (
+              <DeliveryCheckout
+                pay={mode}
+                onPay={setMode}
+                phone={linkPhone}
+                onPhone={setLinkPhone}
+                name={name}
+                onName={setName}
+                knownName={knownName}
+                address={address}
+                onAddress={setAddress}
+              />
+            )}
+            {!delivery && mode === 'link' && (
               <>
                 <Text style={styles.body}>
-                  {!delivery
-                    ? 'The customer gets a text with a link, and pays by MoMo.'
-                    : mode === 'link'
-                      ? DELIVERY_LINK_NOTE
-                      : CASH_ON_DELIVERY_NOTE}
+                  The customer gets a text with a link, and pays by MoMo.
                 </Text>
                 <PhoneField
                   label="Customer phone"
                   required
                   value={linkPhone}
                   onChangeText={setLinkPhone}
+                  icon={<PhoneIcon color={colors.muted} />}
                 />
                 {knownName && <Text style={styles.known}>Known customer: {knownName}</Text>}
-                {delivery && (
-                  <>
-                    <Field
-                      label="Name"
-                      optional
-                      value={name}
-                      onChangeText={setName}
-                      placeholder={knownName ?? undefined}
-                    />
-                    <View style={styles.addressField}>
-                      <Field
-                        label="Delivery address"
-                        optional
-                        value={address}
-                        onChangeText={setAddress}
-                        placeholder="House no., street, landmark"
-                      />
-                      <Text style={styles.hint}>{DELIVERY_NOTE}</Text>
-                    </View>
-                  </>
-                )}
-                {!delivery && <Text style={styles.note}>{LINK_NOTE}</Text>}
+                <Text style={styles.note}>{LINK_NOTE}</Text>
               </>
             )}
             {problem && <Text style={styles.problem}>{problem}</Text>}
@@ -349,6 +339,17 @@ const styles = themedStyles(() => ({
   qty: { fontFamily: font.mono, color: colors.muted },
   summaryPrice: { fontFamily: font.monoMedium, fontSize: 14, color: colors.ink },
   summaryDetail: { fontFamily: font.regular, fontSize: 13, color: colors.muted, marginTop: 2 },
+  summaryDelivery: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.tile,
+  },
+  summaryRider: { fontFamily: font.regular, fontSize: 13, color: colors.muted },
   summaryTotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -374,8 +375,6 @@ const styles = themedStyles(() => ({
   body: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
   note: { fontFamily: font.medium, fontSize: 14, color: colors.brandInk },
   known: { fontFamily: font.medium, fontSize: 14, color: colors.goodInk, marginTop: -12 },
-  addressField: { gap: 6 },
-  hint: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.muted },
   toPay: {
     fontFamily: font.monoMedium,
     fontSize: text.huge,

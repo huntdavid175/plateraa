@@ -251,6 +251,159 @@ export function ChartIcon({ color }: IconProps) {
   );
 }
 
+/*
+ * Field and step marks (17 Dec, the delivery part of the payment sheet), 18 × 18, drawn in the
+ * same 1.8 stroke so they sit together: a phone, a person, a map pin, a link, a text message and
+ * a banknote.
+ */
+
+/** A mobile phone, for a customer's number. */
+export function PhoneIcon({ color }: IconProps) {
+  return (
+    <View style={field.box}>
+      <View style={[field.handset, { borderColor: color }]}>
+        <View style={[field.speaker, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+/** A person: a head over shoulders, for a name. */
+export function PersonIcon({ color }: IconProps) {
+  return (
+    <View style={[field.box, field.person]}>
+      <View style={[field.head, { borderColor: color }]} />
+      <View style={[field.shoulders, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** A map pin, for an address or an area. */
+export function PinIcon({ color }: IconProps) {
+  return (
+    <View style={field.box}>
+      <View style={[field.pin, { borderColor: color }]}>
+        <View style={[field.pinDot, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+/** Two links of a chain, for a payment link. */
+export function LinkIcon({ color }: IconProps) {
+  return (
+    <View style={field.box}>
+      <View style={[field.link, field.linkUpper, { borderColor: color }]} />
+      <View style={[field.link, field.linkLower, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** A text message: a speech bubble with two lines in it. */
+export function MessageIcon({ color }: IconProps) {
+  return (
+    <View style={field.box}>
+      <View style={[field.bubble, { borderColor: color }]}>
+        <View style={[field.line, { width: 8, backgroundColor: color }]} />
+        <View style={[field.line, { width: 5, backgroundColor: color }]} />
+      </View>
+      <View style={[field.tail, { borderTopColor: color }]} />
+    </View>
+  );
+}
+
+/** A banknote, for cash on delivery. */
+export function BanknoteIcon({ color }: IconProps) {
+  return (
+    <View style={field.box}>
+      <View style={[field.note, { borderColor: color }]}>
+        <View style={[field.coin, { borderColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+const STROKE = 1.8;
+
+const field = StyleSheet.create({
+  box: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  handset: {
+    width: 11,
+    height: 17,
+    borderWidth: STROKE,
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 1.5,
+  },
+  speaker: { width: 3, height: 1.5, borderRadius: 1 },
+  person: { justifyContent: 'flex-end', gap: 1.5 },
+  head: { width: 7, height: 7, borderRadius: 3.5, borderWidth: STROKE },
+  shoulders: {
+    width: 14,
+    height: 7,
+    borderWidth: STROKE,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
+  },
+  pin: {
+    width: 12,
+    height: 12,
+    marginTop: -3,
+    borderWidth: STROKE,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '45deg' }],
+  },
+  pinDot: { width: 3.5, height: 3.5, borderRadius: 2 },
+  note: {
+    width: 18,
+    height: 12,
+    borderWidth: STROKE,
+    borderRadius: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coin: { width: 5, height: 5, borderRadius: 2.5, borderWidth: 1.5 },
+  link: {
+    position: 'absolute',
+    width: 10,
+    height: 6,
+    borderWidth: STROKE,
+    borderRadius: 3,
+    transform: [{ rotate: '-45deg' }],
+  },
+  linkUpper: { top: 3, right: 1 },
+  linkLower: { bottom: 3, left: 1 },
+  bubble: {
+    position: 'absolute',
+    top: 1,
+    width: 17,
+    height: 12,
+    borderWidth: STROKE,
+    borderRadius: 3,
+    justifyContent: 'center',
+    paddingLeft: 2.5,
+    gap: 1.5,
+  },
+  line: { height: 1.5, borderRadius: 1 },
+  tail: {
+    position: 'absolute',
+    bottom: 1,
+    left: 4,
+    width: 0,
+    height: 0,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderRightColor: 'transparent',
+  },
+});
+
 const marks = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center' },
   bar: { height: 2.5, borderRadius: 1 },

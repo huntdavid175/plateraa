@@ -94,13 +94,7 @@ export const LINK_NOTE =
 
 /** Under a delivery's address in the payment sheet (17 Dec, user decision). */
 export const DELIVERY_NOTE =
-  'Leave it blank and the customer types it in. Either way, they confirm it and pick their area, which sets the rider’s fee.';
-
-/** The payment sheet's two ways for a delivery. */
-export const DELIVERY_LINK_NOTE =
-  'The customer gets a text to add their area and address, then pays for the food by MoMo. It goes to the kitchen once it’s paid.';
-export const CASH_ON_DELIVERY_NOTE =
-  'The customer gets a text to add their area and address. It goes to the kitchen once they confirm. The rider collects the food money and the delivery fee in cash.';
+  'Leave it blank and they’ll type it in. The area they pick sets the rider’s fee.';
 
 /**
  * Where a customer-given delivery stands (17 Dec), for the order's detail: the text with their
