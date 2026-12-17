@@ -2,7 +2,7 @@ import { normalizeGhanaPhone, pesewas, type OrderType } from '@brixx/shared';
 import type { OrderDraft } from './actions';
 import type { TicketLine } from './ticket';
 
-/** What the order column has collected, before the order is saved. */
+/** Who the order is for, as the payment sheet collects it, before the order is saved. */
 export interface Checkout {
   /** Dine-in, pickup or delivery. */
   type: OrderType;
@@ -14,6 +14,9 @@ export interface Checkout {
    */
   address: string;
 }
+
+/** What the payment sheet asks for before a link goes out. */
+export type LinkDetails = Pick<Checkout, 'phone' | 'name' | 'address'>;
 
 export const emptyCheckout = (type: OrderType): Checkout => ({
   type,

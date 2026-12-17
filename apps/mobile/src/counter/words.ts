@@ -92,9 +92,9 @@ export const CANCEL_REASONS = [
 export const LINK_NOTE =
   "The link is texted to the customer as soon as the tablet is online. The order waits under “Awaiting payment”, and goes to the kitchen once it's paid.";
 
-/** Under a delivery's fields at the counter (17 Dec, user decision). */
+/** Under a delivery's address in the payment sheet (17 Dec, user decision). */
 export const DELIVERY_NOTE =
-  'The customer gets a text to pick their area and confirm the address. The rider collects the delivery fee.';
+  'Leave it blank and the customer types it in. Either way, they confirm it and pick their area, which sets the rider’s fee.';
 
 /** The payment sheet's two ways for a delivery. */
 export const DELIVERY_LINK_NOTE =

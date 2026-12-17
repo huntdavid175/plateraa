@@ -12,7 +12,7 @@ import {
   setOnHold,
   updateItems,
 } from '../src/counter/actions';
-import { toDraft, type Checkout } from '../src/counter/checkout';
+import { toDraft, type Checkout, type LinkDetails } from '../src/counter/checkout';
 import { asksForDrawer } from '../src/counter/drawer';
 import { DrawerScreen } from '../src/counter/DrawerScreen';
 import { DrawerSheet } from '../src/counter/DrawerSheet';
@@ -176,9 +176,10 @@ export default function CounterScreen() {
     );
   };
 
+  // Only the cart is checked here: who it's for is asked for in the payment sheet.
   const charge = (checkout: Checkout) => {
     try {
-      toDraft(checkout, lines, false);
+      if (!lines.length) throw new Error('Add something to the order first');
       setCharging(checkout);
     } catch (error) {
       fail(error);
@@ -211,8 +212,8 @@ export default function CounterScreen() {
    * A delivery (17 Dec): saved with no address or fee of its own. The server texts the customer
    * a page to pick their area and confirm the address, then pay by link or confirm cash on delivery.
    */
-  const sentDelivery = async (phone: string, paidByLink: boolean) => {
-    const draft = toDraft({ ...charging!, phone }, lines, paidByLink);
+  const sentDelivery = async (details: LinkDetails, paidByLink: boolean) => {
+    const draft = toDraft({ ...charging!, ...details }, lines, paidByLink);
     const placed = await placeOrder(counter, draft);
     const to = draft.customer!.phone;
     followDeliveryLink(counter, placed.orderId);
@@ -227,9 +228,9 @@ export default function CounterScreen() {
   };
 
   /** Saves the order and its payment link together; the link is texted once the tablet is online. */
-  const sentLink = async (phone: string) => {
-    if (charging?.type === 'DELIVERY') return sentDelivery(phone, true);
-    const draft = toDraft({ ...charging!, phone }, lines, true);
+  const sentLink = async (details: LinkDetails) => {
+    if (charging?.type === 'DELIVERY') return sentDelivery(details, true);
+    const draft = toDraft({ ...charging!, ...details }, lines, true);
     const placed = await placeOrder(counter, draft);
     const to = draft.customer!.phone;
     if (placed.due > 0) await requestLink(counter, placed.orderId, to);
@@ -360,7 +361,7 @@ export default function CounterScreen() {
           onCash={paidCash}
           onLink={sentLink}
           delivery={charging.type === 'DELIVERY'}
-          onCashOnDelivery={(phone) => sentDelivery(phone, false)}
+          onCashOnDelivery={(details) => sentDelivery(details, false)}
         />
       )}
 

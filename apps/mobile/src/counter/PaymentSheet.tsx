@@ -5,14 +5,14 @@ import { problemText } from '../tablet/api';
 import { useLocalQuery } from '../tablet/TabletProvider';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/controls';
-import { Label, PhoneField } from '../ui/Field';
+import { Field, Label, PhoneField } from '../ui/Field';
 import { CloseButton, Overlay } from '../ui/Sheet';
 import { cedis, colors, font, radii, space, text, themedStyles } from '../ui/theme';
 import { openDrawer, openShiftOf, type Counter } from './actions';
 import { amountOf, plainAmount } from './amounts';
-import { ghanaPhone } from './checkout';
+import { ghanaPhone, type LinkDetails } from './checkout';
 import { AmountDisplay, Keypad } from './Keypad';
-import { CASH_ON_DELIVERY_NOTE, DELIVERY_LINK_NOTE, LINK_NOTE } from './words';
+import { CASH_ON_DELIVERY_NOTE, DELIVERY_LINK_NOTE, DELIVERY_NOTE, LINK_NOTE } from './words';
 
 export interface PaymentSummary {
   number: string;
@@ -52,19 +52,22 @@ export function PaymentSheet({
   /** A number already on the order (a delivery, or one being paid again), to start a link with. */
   phone: string;
   onCash: (tendered: Pesewas, shiftId: string) => Promise<void>;
-  onLink: (phone: string) => Promise<void>;
+  onLink: (details: LinkDetails) => Promise<void>;
   /**
    * A delivery (17 Dec): no cash at the counter. The customer is texted a page to give their
-   * area and address, then pays by link, or confirms and pays the rider in cash.
+   * area and address, then pays by link, or confirms and pays the rider in cash. The sheet also
+   * asks for their name and, if the caller gave it, the address.
    */
   delivery?: boolean;
-  onCashOnDelivery?: (phone: string) => Promise<void>;
+  onCashOnDelivery?: (details: LinkDetails) => Promise<void>;
 }) {
   const { width, height } = useWindowDimensions();
   const [mode, setMode] = useState<Mode>('cash');
   const [typed, setTyped] = useState('');
   const [floatTyped, setFloatTyped] = useState('');
   const [linkPhone, setLinkPhone] = useState(phone);
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
   const [shiftId, setShiftId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -74,6 +77,8 @@ export function PaymentSheet({
     setTyped('');
     setFloatTyped('');
     setLinkPhone(phone);
+    setName('');
+    setAddress('');
     setProblem(null);
     if (delivery) {
       setMode('link');
@@ -93,6 +98,11 @@ export function PaymentSheet({
     [keyed],
   );
   const knownName = keyed ? known?.[0]?.name : null;
+  const details = (): LinkDetails => ({
+    phone: linkPhone,
+    name: delivery ? name : '',
+    address: delivery ? address : '',
+  });
 
   const given = amountOf(typed);
   const enough = given !== null && given >= due;
@@ -254,6 +264,27 @@ export function PaymentSheet({
                   onChangeText={setLinkPhone}
                 />
                 {knownName && <Text style={styles.known}>Known customer: {knownName}</Text>}
+                {delivery && (
+                  <>
+                    <Field
+                      label="Name"
+                      optional
+                      value={name}
+                      onChangeText={setName}
+                      placeholder={knownName ?? undefined}
+                    />
+                    <View style={styles.addressField}>
+                      <Field
+                        label="Delivery address"
+                        optional
+                        value={address}
+                        onChangeText={setAddress}
+                        placeholder="House no., street, landmark"
+                      />
+                      <Text style={styles.hint}>{DELIVERY_NOTE}</Text>
+                    </View>
+                  </>
+                )}
                 {!delivery && <Text style={styles.note}>{LINK_NOTE}</Text>}
               </>
             )}
@@ -277,16 +308,12 @@ export function PaymentSheet({
               />
             )}
             {mode === 'link' && (
-              <Button
-                label={delivery ? 'Send delivery and payment link' : 'Send payment link'}
-                onPress={() => run(() => onLink(linkPhone))}
-                busy={busy}
-              />
+              <Button label="Send link" onPress={() => run(() => onLink(details()))} busy={busy} />
             )}
             {mode === 'cod' && onCashOnDelivery && (
               <Button
-                label="Send delivery link"
-                onPress={() => run(() => onCashOnDelivery(linkPhone))}
+                label="Send link"
+                onPress={() => run(() => onCashOnDelivery(details()))}
                 busy={busy}
               />
             )}
@@ -347,6 +374,8 @@ const styles = themedStyles(() => ({
   body: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.muted },
   note: { fontFamily: font.medium, fontSize: 14, color: colors.brandInk },
   known: { fontFamily: font.medium, fontSize: 14, color: colors.goodInk, marginTop: -12 },
+  addressField: { gap: 6 },
+  hint: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.muted },
   toPay: {
     fontFamily: font.monoMedium,
     fontSize: text.huge,

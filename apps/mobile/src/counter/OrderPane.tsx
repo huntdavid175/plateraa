@@ -1,23 +1,22 @@
 import { type OrderType } from '@brixx/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { useLocalQuery } from '../tablet/TabletProvider';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/controls';
-import { Field, PhoneField } from '../ui/Field';
 import { cedis, colors, font, space, text, themedStyles } from '../ui/theme';
-import { ghanaPhone, type Checkout } from './checkout';
+import { emptyCheckout, type Checkout } from './checkout';
 import { useOffersDineIn } from './hooks';
 import type { QueueOrder } from './queue';
 import { priceTicket, type TicketLine } from './ticket';
 import { TicketLines } from './TicketLines';
-import { DELIVERY_NOTE, TYPE_LABELS } from './words';
+import { TYPE_LABELS } from './words';
 
 /**
  * The order being typed in at the counter: dine-in (where the owner offers it), pickup or
  * delivery, the lines and the total, with Charge and Hold pinned at the bottom. A phone call is
- * typed in here too. The customer's number is asked for at the payment sheet, where a payment
- * link needs it; a delivery asks here, since the rider needs it with the address.
+ * typed in here too. The column holds only the cart: the customer's number (and a delivery's
+ * name and address) are asked for at the payment sheet, where the link needs them (17 Dec, user
+ * request).
  */
 export function OrderPane({
   number,
@@ -53,9 +52,6 @@ export function OrderPane({
   const [picked, setPicked] = useState<OrderType | null>(null);
   // Until someone picks, the first choice: Dine-in where it's offered, otherwise Pickup.
   const type = picked && types.includes(picked) ? picked : types[0]!;
-  const [phone, setPhone] = useState('');
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
   const body = useRef<ScrollView>(null);
   const lineCount = useRef(lines.length);
   const showNewest = useRef(false);
@@ -74,27 +70,12 @@ export function OrderPane({
 
   useEffect(() => {
     setPicked(null);
-    setPhone('');
-    setName('');
-    setAddress('');
   }, [resetKey]);
-
-  const knownPhone = ghanaPhone(phone) ?? '';
-  const known = useLocalQuery<{ name: string | null }>(
-    'SELECT name FROM customers WHERE phone = ? AND name IS NOT NULL LIMIT 1',
-    [knownPhone],
-  );
-  const knownName = knownPhone ? known?.[0]?.name : null;
 
   const delivery = type === 'DELIVERY';
   // A delivery's fee is set by the area the customer picks on their page, and the rider keeps it.
   const priced = lines.length ? priceTicket(lines) : null;
-  const checkout = (): Checkout => ({
-    type,
-    phone,
-    name: type === 'DINE_IN' ? '' : name,
-    address,
-  });
+  const checkout = (): Checkout => emptyCheckout(type);
 
   return (
     <View style={styles.pane}>
@@ -129,21 +110,6 @@ export function OrderPane({
           body.current?.scrollToEnd({ animated: true });
         }}
       >
-        {!editing && delivery && (
-          <View style={styles.fields}>
-            <PhoneField label="Customer phone" value={phone} onChangeText={setPhone} required />
-            {knownName && <Text style={styles.known}>Known customer: {knownName}</Text>}
-            <Field label="Name" optional value={name} onChangeText={setName} />
-            <Field
-              label="Delivery address"
-              optional
-              value={address}
-              onChangeText={setAddress}
-              placeholder="House no., street, landmark"
-            />
-            <Text style={styles.hint}>{DELIVERY_NOTE}</Text>
-          </View>
-        )}
         <TicketLines
           lines={lines}
           onLines={onLines}
@@ -233,9 +199,6 @@ const styles = themedStyles(() => ({
     paddingTop: space.sm,
     paddingBottom: space.md,
   },
-  fields: { gap: 12, paddingTop: space.sm, paddingBottom: space.sm },
-  known: { fontFamily: font.medium, fontSize: 13, color: colors.goodInk },
-  hint: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.muted },
   foot: {
     paddingHorizontal: space.lg,
     paddingTop: 12,
